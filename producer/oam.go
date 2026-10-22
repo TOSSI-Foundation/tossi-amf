@@ -14,10 +14,10 @@ import (
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/gmm"
 	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/openapi/v2/utils"
-	"github.com/omec-project/util/fsm"
-	"github.com/omec-project/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 )
 
 type PduSession struct {

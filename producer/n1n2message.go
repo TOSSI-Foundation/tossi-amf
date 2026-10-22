@@ -18,12 +18,12 @@ import (
 	ngap_message "github.com/omec-project/amf/ngap/message"
 	"github.com/omec-project/amf/producer/callback"
 	"github.com/omec-project/amf/util"
-	"github.com/omec-project/nas/v2/nasMessage"
-	"github.com/omec-project/ngap/v2/aper"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/openapi/v2/utils"
-	"github.com/omec-project/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 )
 
 func ProducerHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interface{}, string, interface{}, interface{}) {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/omec-project/amf/protos/sdcoreAmfServer"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 // restoredRan is the shape an AmfRan comes back in from the database: the serialisable

@@ -13,9 +13,9 @@ import (
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/util"
-	"github.com/omec-project/openapi/v2/Nnrf_NFDiscovery"
-	"github.com/omec-project/openapi/v2/models"
-	nrfCache "github.com/omec-project/openapi/v2/nrfcache"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
 	"go.opentelemetry.io/otel/attribute"
 )
 

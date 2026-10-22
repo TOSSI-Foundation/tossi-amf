@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/omec-project/amf/context"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 // setupAmfEventSubscription registers a subscription with the given event types in the AMF context

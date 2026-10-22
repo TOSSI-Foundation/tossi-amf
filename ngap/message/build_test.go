@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	"github.com/omec-project/amf/context"
-	"github.com/omec-project/nas/v2/nasType"
-	"github.com/omec-project/ngap/v2/ngapConvert"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func TestBuildAllowedNSSAIFromAllowedSnssaiDeduplicates(t *testing.T) {

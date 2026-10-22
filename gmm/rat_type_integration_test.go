@@ -12,9 +12,9 @@ import (
 	"github.com/omec-project/amf/gmm"
 	"github.com/omec-project/amf/ngap"
 	ngaputil "github.com/omec-project/amf/ngap/util"
-	"github.com/omec-project/nas/v2/nasMessage"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"go.uber.org/zap"
 )
 

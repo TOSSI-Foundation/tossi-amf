@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/mongoapi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/mongoapi"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

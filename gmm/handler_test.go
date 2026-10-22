@@ -21,12 +21,12 @@ import (
 	"github.com/omec-project/amf/consumer"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/util"
-	"github.com/omec-project/nas/v2/nasMessage"
-	"github.com/omec-project/nas/v2/nasType"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/fsm"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 	"go.uber.org/zap"
 )
 

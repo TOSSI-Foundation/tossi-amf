@@ -12,9 +12,9 @@ import (
 
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/gmm"
-	"github.com/omec-project/nas/v2"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/fsm"
+	"github.com/Shiva-Marshall/Tossi-libs/nas"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"

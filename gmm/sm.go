@@ -15,11 +15,11 @@ import (
 	gmm_message "github.com/omec-project/amf/gmm/message"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/util"
-	"github.com/omec-project/nas/v2"
-	"github.com/omec-project/nas/v2/nasMessage"
-	"github.com/omec-project/nas/v2/security"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/fsm"
+	"github.com/Shiva-Marshall/Tossi-libs/nas"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/security"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 )
 
 func DeRegistered(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {

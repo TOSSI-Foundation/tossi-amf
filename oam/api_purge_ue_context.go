@@ -12,9 +12,9 @@ import (
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer"
-	"github.com/omec-project/openapi/v2/models"
-	openapiUtils "github.com/omec-project/openapi/v2/utils"
-	"github.com/omec-project/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	openapiUtils "github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 )
 
 func purgeUEContextProblemDetailsResponse(problemDetails any) (int, any) {

@@ -17,7 +17,7 @@ import (
 	"github.com/omec-project/amf/metrics"
 	"github.com/omec-project/amf/ngap"
 	"github.com/omec-project/amf/protos/sdcoreAmfServer"
-	mi "github.com/omec-project/util/metricinfo"
+	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	"google.golang.org/grpc"
 )
 

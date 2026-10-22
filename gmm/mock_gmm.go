@@ -10,7 +10,7 @@ import (
 
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/util/fsm"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 )
 
 var (

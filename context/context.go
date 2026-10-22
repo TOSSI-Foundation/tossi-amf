@@ -21,10 +21,10 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/openapi/v2/nfConfigApi"
-	"github.com/omec-project/util/drsm"
-	"github.com/omec-project/util/idgenerator"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
+	"github.com/Shiva-Marshall/Tossi-libs/util/drsm"
+	"github.com/Shiva-Marshall/Tossi-libs/util/idgenerator"
 )
 
 var (

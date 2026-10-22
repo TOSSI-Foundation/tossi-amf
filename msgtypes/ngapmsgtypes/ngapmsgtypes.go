@@ -7,7 +7,7 @@
 package ngapmsgtypes
 
 import (
-	"github.com/omec-project/ngap/v2/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 )
 
 var NgapMsg map[int64]string

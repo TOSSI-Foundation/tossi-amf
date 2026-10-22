@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/omec-project/amf/context"
-	"github.com/omec-project/ngap/v2/ngapConvert"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/prometheus/client_golang/prometheus"
 )
 

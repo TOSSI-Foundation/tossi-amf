@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/openapi/v2"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 )
 
 const callbackHTTPTimeout = 30 * time.Second

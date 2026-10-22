@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/fsm"
-	mi "github.com/omec-project/util/metricinfo"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 )
 
 // disableKafkaForTest mirrors the helper of the same shape in the gmm and ngap test packages:

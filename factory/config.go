@@ -12,7 +12,7 @@ package factory
 import (
 	"time"
 
-	"github.com/omec-project/util/logger"
+	"github.com/Shiva-Marshall/Tossi-libs/util/logger"
 )
 
 const (

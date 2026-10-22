@@ -23,13 +23,13 @@ import (
 	ngap_message "github.com/omec-project/amf/ngap/message"
 	"github.com/omec-project/amf/protos/sdcoreAmfServer"
 	"github.com/omec-project/amf/util"
-	"github.com/omec-project/nas/v2/nasMessage"
-	libngap "github.com/omec-project/ngap/v2"
-	"github.com/omec-project/ngap/v2/aper"
-	"github.com/omec-project/ngap/v2/ngapConvert"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2/models"
-	mi "github.com/omec-project/util/metricinfo"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	libngap "github.com/Shiva-Marshall/Tossi-libs/ngap"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 )
 
 func findRanUeByRanNgapID(ran *context.AmfRan, ranUENGAPID *ngapType.RANUENGAPID) *context.RanUe {

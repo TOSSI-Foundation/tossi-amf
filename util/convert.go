@@ -12,8 +12,8 @@ import (
 	"strconv"
 
 	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/nas/v2/nasMessage"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func SnssaiModelsToHex(snssai models.Snssai) string {

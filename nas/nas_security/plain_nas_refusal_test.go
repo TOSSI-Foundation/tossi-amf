@@ -9,9 +9,9 @@ import (
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/nas/nas_security"
-	"github.com/omec-project/nas/v2"
-	"github.com/omec-project/nas/v2/nasMessage"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/nas"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 // plainServiceRequest is a decodable plain NAS message that TS 24.501 subclause 4.4.4.3 withholds

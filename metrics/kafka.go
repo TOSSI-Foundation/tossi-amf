@@ -12,7 +12,7 @@ import (
 
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
-	mi "github.com/omec-project/util/metricinfo"
+	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	"github.com/segmentio/kafka-go"
 )
 

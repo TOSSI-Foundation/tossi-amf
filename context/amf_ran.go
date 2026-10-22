@@ -17,10 +17,10 @@ import (
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
 	"github.com/omec-project/amf/protos/sdcoreAmfServer"
-	"github.com/omec-project/ngap/v2/ngapConvert"
-	"github.com/omec-project/ngap/v2/ngapType"
-	"github.com/omec-project/openapi/v2/models"
-	mi "github.com/omec-project/util/metricinfo"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	"go.uber.org/zap"
 )
 

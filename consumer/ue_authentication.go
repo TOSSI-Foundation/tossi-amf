@@ -16,10 +16,10 @@ import (
 
 	amfContext "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/nas/v2/nasType"
-	"github.com/omec-project/openapi/v2"
-	"github.com/omec-project/openapi/v2/Nausf_UEAuthentication"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nausf_UEAuthentication"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"go.opentelemetry.io/otel/attribute"
 )
 

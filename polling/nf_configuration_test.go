@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/openapi/v2/nfConfigApi"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
 )
 
 const contentTypeJSON = "application/json"

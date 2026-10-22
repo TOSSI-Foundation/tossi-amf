@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/omec-project/amf/context"
-	"github.com/omec-project/openapi/v2/models"
-	"github.com/omec-project/util/httpwrapper"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
 )
 
 // The SBI handlers return their results through interface{}, and a nil *T in an interface is

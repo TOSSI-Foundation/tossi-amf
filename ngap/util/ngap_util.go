@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/omec-project/ngap/v2"
-	"github.com/omec-project/ngap/v2/aper"
-	"github.com/omec-project/ngap/v2/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 )
 
 // ASN.1 Basic-PER encoded values

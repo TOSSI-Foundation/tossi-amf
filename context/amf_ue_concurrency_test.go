@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 // testSupi is the subscriber every test in this package builds its UE around, and

@@ -18,7 +18,7 @@ import (
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
-	"github.com/omec-project/ngap/v2"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap"
 )
 
 type NGAPHandler struct {

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/omec-project/openapi/v2/models"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 // mutatedTac is the value a NAS or NGAP procedure writes after a reader has taken

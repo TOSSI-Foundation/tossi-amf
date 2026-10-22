@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/omec-project/amf/gmm"
-	"github.com/omec-project/util/fsm"
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 )
 
 func TestGmmFSM(t *testing.T) {
