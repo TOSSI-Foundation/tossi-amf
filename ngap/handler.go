@@ -21,7 +21,7 @@ import (
 	"github.com/omec-project/amf/metrics"
 	"github.com/omec-project/amf/nas"
 	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/omec-project/amf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
 	libngap "github.com/Shiva-Marshall/Tossi-libs/ngap"
@@ -1565,7 +1565,7 @@ func HandleLocationReportingFailureIndication(ran *context.AmfRan, message *ngap
 	}
 }
 
-func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngapType.NGAPPDU, sctplbMsg *sdcoreAmfServer.SctplbMessage) {
+func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngapType.NGAPPDU, sctplbMsg *tossiAmfServer.SctplbMessage) {
 	amfSelf := context.AMF_Self()
 
 	var rANUENGAPID *ngapType.RANUENGAPID
@@ -1738,9 +1738,9 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 						ranUe.Log.Errorf("error checking the guti-ue in this instance: %v", err)
 					}
 					if id != nil && id.PodName != os.Getenv("HOSTNAME") && amfSelf.EnableSctpLb {
-						rsp := &sdcoreAmfServer.AmfMessage{}
+						rsp := &tossiAmfServer.AmfMessage{}
 						rsp.VerboseMsg = "Redirect Msg From AMF Pod !"
-						rsp.Msgtype = sdcoreAmfServer.MsgType_REDIRECT_MSG
+						rsp.Msgtype = tossiAmfServer.MsgType_REDIRECT_MSG
 						rsp.AmfId = os.Getenv("HOSTNAME")
 						/* TODO for this release setting pod ip to simplify logic in sctplb */
 						rsp.RedirectId = id.PodIp

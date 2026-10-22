@@ -19,7 +19,7 @@ import (
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
 	"github.com/omec-project/amf/msgtypes/ngapmsgtypes"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"go.opentelemetry.io/otel"
@@ -29,7 +29,7 @@ import (
 
 var tracer = otel.Tracer("amf/ngap")
 
-func DispatchLb(ctx ctxt.Context, sctplbMsg *sdcoreAmfServer.SctplbMessage, Amf2RanMsgChan chan *sdcoreAmfServer.AmfMessage) {
+func DispatchLb(ctx ctxt.Context, sctplbMsg *tossiAmfServer.SctplbMessage, Amf2RanMsgChan chan *tossiAmfServer.AmfMessage) {
 	if sctplbMsg == nil {
 		logger.NgapLog.Errorln("dispatchLb received nil SCTP LB message")
 		return
@@ -89,9 +89,9 @@ func DispatchLb(ctx ctxt.Context, sctplbMsg *sdcoreAmfServer.SctplbMessage, Amf2
 			if id == nil || err != nil {
 				ran.Log.Warnf("dispatchLb, Couldn't find owner for amfUeNgapid: %v", ngapId.Value)
 			} else if id.PodName != os.Getenv("HOSTNAME") {
-				rsp := &sdcoreAmfServer.AmfMessage{}
+				rsp := &tossiAmfServer.AmfMessage{}
 				rsp.VerboseMsg = "Redirect Msg From AMF Pod !"
-				rsp.Msgtype = sdcoreAmfServer.MsgType_REDIRECT_MSG
+				rsp.Msgtype = tossiAmfServer.MsgType_REDIRECT_MSG
 				rsp.AmfId = os.Getenv("HOSTNAME")
 				/* TODO set only pod name, for this release setting pod ip to simplify logic in sctplb */
 				logger.NgapLog.Infof("dispatchLb, amfNgapId: %v is not for this amf instance, redirect to amf instance: %v %v", ngapId.Value, id.PodName, id.PodIp)
@@ -204,7 +204,7 @@ func NgapMsgHandler(ue *context.AmfUe, msg context.NgapMsg) {
 	DispatchNgapMsg(ctxt.Background(), msg.Ran, msg.NgapMsg, msg.SctplbMsg)
 }
 
-func DispatchNgapMsg(ctx ctxt.Context, ran *context.AmfRan, pdu *ngapType.NGAPPDU, sctplbMsg *sdcoreAmfServer.SctplbMessage) {
+func DispatchNgapMsg(ctx ctxt.Context, ran *context.AmfRan, pdu *ngapType.NGAPPDU, sctplbMsg *tossiAmfServer.SctplbMessage) {
 	if ran == nil {
 		logger.NgapLog.Errorln("DispatchNgapMsg called with nil RAN")
 		return

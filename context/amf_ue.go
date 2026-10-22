@@ -29,7 +29,7 @@ import (
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/security"
@@ -443,7 +443,7 @@ type NasMsg struct {
 }
 
 type NgapMsg struct {
-	SctplbMsg *sdcoreAmfServer.SctplbMessage
+	SctplbMsg *tossiAmfServer.SctplbMessage
 	NgapMsg   *ngapType.NGAPPDU
 	Ran       *AmfRan
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
@@ -47,7 +47,7 @@ type AmfRan struct {
 	/* RAN UE List */
 	RanUeList map[int64]*RanUe `json:"-"`
 
-	Amf2RanMsgChan chan *sdcoreAmfServer.AmfMessage `json:"-"`
+	Amf2RanMsgChan chan *tossiAmfServer.AmfMessage `json:"-"`
 	/* logger */
 	Log *zap.SugaredLogger `json:"-"`
 

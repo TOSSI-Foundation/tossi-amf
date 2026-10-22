@@ -16,18 +16,18 @@ import (
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
 	"github.com/omec-project/amf/ngap"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	"google.golang.org/grpc"
 )
 
 type Server struct {
-	sdcoreAmfServer.UnimplementedNgapServiceServer
+	tossiAmfServer.UnimplementedNgapServiceServer
 }
 
-func (s *Server) HandleMessage(srv sdcoreAmfServer.NgapService_HandleMessageServer) error {
+func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServer) error {
 	ctx := srv.Context()
-	Amf2RanMsgChan := make(chan *sdcoreAmfServer.AmfMessage, 100)
+	Amf2RanMsgChan := make(chan *tossiAmfServer.AmfMessage, 100)
 
 	go func() {
 		for {
@@ -47,10 +47,10 @@ func (s *Server) HandleMessage(srv sdcoreAmfServer.NgapService_HandleMessageServ
 		} else {
 			logger.GrpcLog.Debugf("receive message body from client (%s): GnbIp: %v, GnbId: %v, Verbose - %s, MsgType %v", req.SctplbId, req.GnbIpAddr, req.GnbId, req.VerboseMsg, req.Msgtype)
 			switch req.Msgtype {
-			case sdcoreAmfServer.MsgType_INIT_MSG:
-				rsp := &sdcoreAmfServer.AmfMessage{}
+			case tossiAmfServer.MsgType_INIT_MSG:
+				rsp := &tossiAmfServer.AmfMessage{}
 				rsp.VerboseMsg = "Hello From AMF Pod !"
-				rsp.Msgtype = sdcoreAmfServer.MsgType_INIT_MSG
+				rsp.Msgtype = tossiAmfServer.MsgType_INIT_MSG
 				rsp.AmfId = os.Getenv("HOSTNAME")
 				logger.GrpcLog.Debugf("send Response message body from client (%s): Verbose - %s, MsgType %v", rsp.AmfId, rsp.VerboseMsg, rsp.Msgtype)
 				amfSelf := amfContext.AMF_Self()
@@ -84,7 +84,7 @@ func (s *Server) HandleMessage(srv sdcoreAmfServer.NgapService_HandleMessageServ
 				if err := srv.Send(rsp); err != nil {
 					logger.GrpcLog.Errorln("error in sending response")
 				}
-			case sdcoreAmfServer.MsgType_GNB_DISC:
+			case tossiAmfServer.MsgType_GNB_DISC:
 				logger.GrpcLog.Infoln("gNB disconnected")
 				ngap.HandleSCTPNotificationLb(req.GnbId)
 				// send nf(gnb) status notification
@@ -100,7 +100,7 @@ func (s *Server) HandleMessage(srv sdcoreAmfServer.NgapService_HandleMessageServ
 						logger.GrpcLog.Errorf("error publishing NfStatusEvent: %v", err)
 					}
 				}
-			case sdcoreAmfServer.MsgType_GNB_CONN:
+			case tossiAmfServer.MsgType_GNB_CONN:
 				logger.GrpcLog.Infoln("new gNB Connected")
 				// send nf(gnb) status notification
 				gnbStatus := mi.MetricEvent{
@@ -136,7 +136,7 @@ func StartGrpcServer(ctx context.Context, port int) {
 
 	grpcServer := grpc.NewServer()
 
-	sdcoreAmfServer.RegisterNgapServiceServer(grpcServer, &s)
+	tossiAmfServer.RegisterNgapServiceServer(grpcServer, &s)
 
 	if err := grpcServer.Serve(lis); err != nil {
 		logger.GrpcLog.Errorf("failed to serve: %v", err)

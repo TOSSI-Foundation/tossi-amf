@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 )
 
 // mockConn is a minimal net.Conn used to exercise Dispatch without a real SCTP socket.
@@ -33,7 +33,7 @@ func (c *mockConn) SetReadDeadline(_ time.Time) error  { return nil }
 func (c *mockConn) SetWriteDeadline(_ time.Time) error { return nil }
 
 func TestDispatchLbIgnoresMissingRanContext(t *testing.T) {
-	msg := &sdcoreAmfServer.SctplbMessage{
+	msg := &tossiAmfServer.SctplbMessage{
 		Msg: []byte{0x00},
 	}
 
@@ -43,7 +43,7 @@ func TestDispatchLbIgnoresMissingRanContext(t *testing.T) {
 		}
 	}()
 
-	DispatchLb(ctxt.Background(), msg, make(chan *sdcoreAmfServer.AmfMessage, 1))
+	DispatchLb(ctxt.Background(), msg, make(chan *tossiAmfServer.AmfMessage, 1))
 }
 
 func TestDispatchNgapMsgIgnoresNilPdu(t *testing.T) {

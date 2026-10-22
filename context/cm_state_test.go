@@ -7,7 +7,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
@@ -109,7 +109,7 @@ func TestHasLiveRanConnectionUnderSctpLoadBalancing(t *testing.T) {
 	}
 
 	live := ueWithRanUe(&RanUe{Ran: &AmfRan{
-		Amf2RanMsgChan: make(chan *sdcoreAmfServer.AmfMessage, 1),
+		Amf2RanMsgChan: make(chan *tossiAmfServer.AmfMessage, 1),
 	}})
 	if !live.HasLiveRanConnection(models.ACCESSTYPE__3_GPP_ACCESS) {
 		t.Error("HasLiveRanConnection() = false with a live message channel, want true")

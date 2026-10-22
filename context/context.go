@@ -44,7 +44,7 @@ func init() {
 	AMF_Self().ServedGuamiList = make([]models.Guami, 0, MaxNumOfServedGuamiList)
 	AMF_Self().PlmnSupportList = make([]models.PlmnSnssai, 0, maxNumOfPLMNs)
 	AMF_Self().NfService = make(map[models.ServiceName]models.NFService)
-	AMF_Self().NetworkName.Full = "aether"
+	AMF_Self().NetworkName.Full = "TOSSI"
 	if !AMF_Self().EnableDbStore {
 		tmsiGenerator = idgenerator.NewGenerator(1, math.MaxInt32)
 		amfStatusSubscriptionIDGenerator = idgenerator.NewGenerator(1, math.MaxInt32)

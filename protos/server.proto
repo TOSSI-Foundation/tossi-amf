@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 syntax = "proto3";
-package sdcoreAmfServer;
-option go_package = "./sdcoreAmfServer";
+package tossiAmfServer;
+option go_package = "./tossiAmfServer";
 
 enum msgType {
     UNKNOWN   = 0;

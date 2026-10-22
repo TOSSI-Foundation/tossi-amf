@@ -13,7 +13,7 @@ import (
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/nas/nas_security"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
@@ -50,9 +50,9 @@ func HandleNAS(ctx ctxt.Context, ue *context.RanUe, procedureCode int64, nasPdu 
 					logger.NasLog.Errorf("error checking guti-ue: %v", err)
 				}
 				if id != nil && id.PodName != os.Getenv("HOSTNAME") {
-					rsp := &sdcoreAmfServer.AmfMessage{}
+					rsp := &tossiAmfServer.AmfMessage{}
 					rsp.VerboseMsg = "Redirecting Msg From AMF Pod !"
-					rsp.Msgtype = sdcoreAmfServer.MsgType_REDIRECT_MSG
+					rsp.Msgtype = tossiAmfServer.MsgType_REDIRECT_MSG
 					rsp.AmfId = os.Getenv("HOSTNAME")
 					/* TODO for this release setting pod ip to simplify logic in sctplb */
 					rsp.RedirectId = id.PodIp

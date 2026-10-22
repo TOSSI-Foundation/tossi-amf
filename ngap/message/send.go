@@ -11,7 +11,7 @@ import (
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer/callback"
-	"github.com/omec-project/amf/protos/sdcoreAmfServer"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
@@ -53,9 +53,9 @@ func SendToRan(ran *context.AmfRan, packet []byte) {
 			return
 		}
 
-		msg := &sdcoreAmfServer.AmfMessage{VerboseMsg: "Message from AMF"}
+		msg := &tossiAmfServer.AmfMessage{VerboseMsg: "Message from AMF"}
 		msg.Msg = packet
-		msg.Msgtype = sdcoreAmfServer.MsgType_AMF_MSG
+		msg.Msgtype = tossiAmfServer.MsgType_AMF_MSG
 		msg.AmfId = os.Getenv("HOSTNAME")
 		msg.GnbIpAddr = ran.GnbIp
 		msg.GnbId = ran.GnbId

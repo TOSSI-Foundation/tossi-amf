@@ -158,7 +158,7 @@ func redactedMongoURL(raw string) string {
 func SetupAmfCollection() error {
 	mongoDbUrl := "mongodb://mongodb:27017"
 	if factory.AmfConfig.Configuration.AmfDBName == "" {
-		factory.AmfConfig.Configuration.AmfDBName = "sdcore_amf"
+		factory.AmfConfig.Configuration.AmfDBName = "tossi_amf"
 	}
 
 	if (factory.AmfConfig.Configuration.Mongodb != nil) &&
