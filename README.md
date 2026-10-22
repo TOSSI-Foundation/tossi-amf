@@ -46,7 +46,7 @@ you must install the root CA certificate into the trust store of the AMF environ
 Check the official guide for installing root CA certificates on Ubuntu:
 [Install a Root CA Certificate in the Trust Store](https://documentation.ubuntu.com/server/how-to/security/install-a-root-ca-certificate-in-the-trust-store/index.html)
 
-## The SD-Core AMF currently supports the following functionalities:
+## The TOSSI Core AMF currently supports the following functionalities:
 - Termination of RAN CP interface (N2)
 - Termination of NAS (N1), NAS ciphering and integrity protection
 - Registration management
@@ -72,9 +72,7 @@ Check the official guide for installing root CA certificates on Ubuntu:
 
 ## Upcoming Changes in AMF
 
-Compliance of the 5G Network functions can be found at [5G Compliance](https://docs.sd-core.opennetworking.org/main/overview/3gpp-compliance-5g.html)
 
 ## Reach out to us through
 
-1. #sdcore-dev channel in [Aether Community Slack](https://aether5g-project.slack.com)
-2. Raise Github [issues](https://github.com/omec-project/amf/issues/new)
+Raise a GitHub issue in this repository.
