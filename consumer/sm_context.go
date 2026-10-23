@@ -17,14 +17,14 @@ import (
 	"strconv"
 	"time"
 
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nsmf_PDUSession"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	amf_context "github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
+	"github.com/omec-project/amf/util"
 	"go.opentelemetry.io/otel/attribute"
 )
 

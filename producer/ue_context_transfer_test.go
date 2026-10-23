@@ -7,8 +7,8 @@ import (
 	ctxt "context"
 	"testing"
 
-	"github.com/omec-project/amf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/amf/context"
 )
 
 // A peer AMF completing a UE context transfer names the sessions this AMF should release. It

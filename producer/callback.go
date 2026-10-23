@@ -14,13 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/nas"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasConvert"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
@@ -28,6 +21,13 @@ import (
 	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
 	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/omec-project/amf/consumer"
+	"github.com/omec-project/amf/context"
+	gmm_message "github.com/omec-project/amf/gmm/message"
+	"github.com/omec-project/amf/logger"
+	"github.com/omec-project/amf/nas"
+	ngap_message "github.com/omec-project/amf/ngap/message"
+	"github.com/omec-project/amf/util"
 )
 
 func SmContextHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interface{}, string, interface{}, interface{}) {

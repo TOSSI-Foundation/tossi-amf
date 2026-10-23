@@ -8,13 +8,13 @@ package message
 import (
 	"os"
 
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
+	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer/callback"
 	"github.com/omec-project/amf/protos/tossiAmfServer"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func SendToRan(ran *context.AmfRan, packet []byte) {

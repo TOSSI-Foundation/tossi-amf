@@ -10,11 +10,11 @@ import (
 	"context"
 	"time"
 
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_SDM"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	amf_context "github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 )

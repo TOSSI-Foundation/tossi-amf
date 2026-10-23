@@ -18,15 +18,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/omec-project/amf/consumer"
+	"github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/util"
 	"go.uber.org/zap"
 )
 

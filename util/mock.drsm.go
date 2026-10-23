@@ -6,8 +6,8 @@
 package util
 
 import (
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/util/drsm"
+	"github.com/omec-project/amf/logger"
 )
 
 type MockDrsmInterface interface {

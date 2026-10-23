@@ -8,11 +8,11 @@ package message
 import (
 	"encoding/hex"
 
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
 )
 
 func AppendPDUSessionResourceSetupListSUReq(list *ngapType.PDUSessionResourceSetupListSUReq,

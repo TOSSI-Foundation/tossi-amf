@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	amf_context "github.com/omec-project/amf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	amf_context "github.com/omec-project/amf/context"
 )
 
 func TestSendN1N2TransferFailureNotificationUsesExactCallbackURI(t *testing.T) {

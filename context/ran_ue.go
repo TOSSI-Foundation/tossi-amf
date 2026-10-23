@@ -14,11 +14,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mohae/deepcopy"
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/mohae/deepcopy"
+	"github.com/omec-project/amf/logger"
 	"go.uber.org/zap"
 )
 

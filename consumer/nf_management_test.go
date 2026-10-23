@@ -6,10 +6,10 @@ package consumer
 import (
 	"testing"
 
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
+	amf_context "github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/factory"
 )
 
 func makeTestSnssai(sst int32, sd string) nfConfigApi.Snssai {

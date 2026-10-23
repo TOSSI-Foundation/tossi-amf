@@ -18,14 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/nas/nas_security"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/producer/callback"
-	"github.com/omec-project/amf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/nas"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasConvert"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
@@ -36,6 +28,14 @@ import (
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/omec-project/amf/consumer"
+	"github.com/omec-project/amf/context"
+	gmm_message "github.com/omec-project/amf/gmm/message"
+	"github.com/omec-project/amf/logger"
+	"github.com/omec-project/amf/nas/nas_security"
+	ngap_message "github.com/omec-project/amf/ngap/message"
+	"github.com/omec-project/amf/producer/callback"
+	"github.com/omec-project/amf/util"
 )
 
 const (

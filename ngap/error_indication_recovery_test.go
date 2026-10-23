@@ -6,10 +6,10 @@ package ngap
 import (
 	"testing"
 
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
 )
 
 // pendingMessage is the shape a DDN-triggered transfer leaves behind: N2 information the

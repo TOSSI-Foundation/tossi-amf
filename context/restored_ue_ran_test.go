@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	ngaputil "github.com/omec-project/amf/ngap/util"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
 	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	ngaputil "github.com/omec-project/amf/ngap/util"
 )
 
 // newDirectSctpRan builds a RAN the way an AMF that terminates SCTP itself does: NewAmfRan

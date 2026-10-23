@@ -24,12 +24,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bytedance/sonic"
-	"github.com/mohae/deepcopy"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/metrics"
-	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/security"
@@ -39,6 +33,12 @@ import (
 	"github.com/Shiva-Marshall/Tossi-libs/util/idgenerator"
 	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	"github.com/Shiva-Marshall/Tossi-libs/util/ueauth"
+	"github.com/bytedance/sonic"
+	"github.com/mohae/deepcopy"
+	"github.com/omec-project/amf/factory"
+	"github.com/omec-project/amf/logger"
+	"github.com/omec-project/amf/metrics"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"go.uber.org/zap"
 )
 

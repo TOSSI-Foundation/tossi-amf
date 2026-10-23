@@ -10,12 +10,12 @@ import (
 	"fmt"
 	"net/http"
 
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/util"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
+	amf_context "github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
+	"github.com/omec-project/amf/util"
 	"go.opentelemetry.io/otel/attribute"
 )
 

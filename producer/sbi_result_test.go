@@ -6,9 +6,9 @@ package producer
 import (
 	"testing"
 
-	"github.com/omec-project/amf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/omec-project/amf/context"
 )
 
 // The SBI handlers return their results through interface{}, and a nil *T in an interface is

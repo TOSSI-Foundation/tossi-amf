@@ -10,11 +10,11 @@ import (
 	ctxt "context"
 	"os"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/nas/nas_security"
 	"github.com/omec-project/amf/protos/tossiAmfServer"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func HandleNAS(ctx ctxt.Context, ue *context.RanUe, procedureCode int64, nasPdu []byte) {

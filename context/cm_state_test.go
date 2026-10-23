@@ -7,8 +7,8 @@ import (
 	"net"
 	"testing"
 
-	"github.com/omec-project/amf/protos/tossiAmfServer"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/amf/protos/tossiAmfServer"
 )
 
 // restoredRan is the shape an AmfRan comes back in from the database: the serialisable

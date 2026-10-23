@@ -14,12 +14,12 @@ import (
 	"strconv"
 	"time"
 
-	amfContext "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nausf_UEAuthentication"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	amfContext "github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel/attribute"
 )
 

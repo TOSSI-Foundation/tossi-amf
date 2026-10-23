@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/amf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/amf/context"
 )
 
 // setupAmfEventSubscription registers a subscription with the given event types in the AMF context

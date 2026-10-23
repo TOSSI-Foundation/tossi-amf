@@ -6,8 +6,8 @@ package consumer
 import (
 	"testing"
 
-	amf_context "github.com/omec-project/amf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	amf_context "github.com/omec-project/amf/context"
 	"go.uber.org/zap"
 )
 

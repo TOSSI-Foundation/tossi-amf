@@ -8,9 +8,9 @@ package context
 import (
 	"reflect"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/mohae/deepcopy"
 	"github.com/omec-project/amf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func CompareUserLocation(loc1 models.UserLocation, loc2 models.UserLocation) bool {

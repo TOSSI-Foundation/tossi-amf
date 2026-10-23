@@ -7,9 +7,9 @@
 package gmm
 
 import (
+	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
 )
 
 const (

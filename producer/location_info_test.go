@@ -6,8 +6,8 @@ package producer
 import (
 	"testing"
 
-	"github.com/omec-project/amf/context"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/omec-project/amf/context"
 )
 
 func TestProvideLocationInfoProcedureOmitsSupportedFeaturesWithoutRanUe(t *testing.T) {

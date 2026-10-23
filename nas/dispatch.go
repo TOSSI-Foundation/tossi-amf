@@ -10,11 +10,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/gmm"
 	"github.com/Shiva-Marshall/Tossi-libs/nas"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/gmm"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"

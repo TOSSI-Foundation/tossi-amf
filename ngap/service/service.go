@@ -14,11 +14,11 @@ import (
 	"sync/atomic"
 	"syscall"
 
+	"github.com/Shiva-Marshall/Tossi-libs/ngap"
 	"github.com/ishidawataru/sctp"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap"
 )
 
 type NGAPHandler struct {

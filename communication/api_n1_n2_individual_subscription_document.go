@@ -21,12 +21,12 @@ package communication
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/producer"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
 	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/gin-gonic/gin"
+	"github.com/omec-project/amf/logger"
+	"github.com/omec-project/amf/producer"
 )
 
 // Delete /ue-contexts/:ueContextId/n1-n2-messages/subscriptions/:subscriptionId

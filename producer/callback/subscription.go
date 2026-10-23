@@ -10,9 +10,9 @@ import (
 	"context"
 	"reflect"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 )
 
 func SendAmfStatusChangeNotify(amfStatus models.StatusChange, guamiList []models.Guami) {

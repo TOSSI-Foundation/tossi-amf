@@ -13,12 +13,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
 	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/omec-project/amf/consumer"
+	"github.com/omec-project/amf/context"
+	"github.com/omec-project/amf/logger"
 )
 
 func createTempBinaryFile(data []byte) (*os.File, error) {

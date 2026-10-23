@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
 	"github.com/mohae/deepcopy"
 	"github.com/omec-project/amf/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
 )
 
 const (

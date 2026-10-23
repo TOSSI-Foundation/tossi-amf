@@ -11,10 +11,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/omec-project/amf/factory"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
+	"github.com/omec-project/amf/factory"
 )
 
 var (

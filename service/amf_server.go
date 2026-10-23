@@ -11,13 +11,13 @@ import (
 	"net"
 	"os"
 
+	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	amfContext "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
 	"github.com/omec-project/amf/ngap"
 	"github.com/omec-project/amf/protos/tossiAmfServer"
-	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
 	"google.golang.org/grpc"
 )
 

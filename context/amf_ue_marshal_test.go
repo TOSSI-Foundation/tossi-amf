@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/bytedance/sonic"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/bytedance/sonic"
 )
 
 // Persisting a UE context marshals maps that other goroutines write: AttachRanUe and

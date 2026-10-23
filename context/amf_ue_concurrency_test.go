@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/bytedance/sonic"
 	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/bytedance/sonic"
 )
 
 // testSupi is the subscriber every test in this package builds its UE around, and
