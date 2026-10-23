@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/Shiva-Marshall/Tossi-libs/openapi"
@@ -22,6 +23,13 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
+// localInstanceName identifies this AMF process in its NRF profile
+// (the pod name in Kubernetes). Tests replace it.
+var localInstanceName = func() string {
+	name, _ := os.Hostname()
+	return name
+}
+
 func getNfProfile(amfCtx *amfContext.AMFContext, accessAndMobilityConfig []nfConfigApi.AccessAndMobility) (profile models.NFProfile, err error) {
 	if amfCtx == nil {
 		return profile, openapi.ReportError("amf context has not been initialized. NF profile cannot be built")
@@ -30,6 +38,9 @@ func getNfProfile(amfCtx *amfContext.AMFContext, accessAndMobilityConfig []nfCon
 	profile.SetNfInstanceId(amfCtx.NfId)
 	profile.SetNfType(models.NFTYPE_AMF)
 	profile.SetNfStatus(models.NFSTATUS_REGISTERED)
+	if name := localInstanceName(); name != "" {
+		profile.SetNfInstanceName(name)
+	}
 	plmns := make([]models.PlmnId, 0, len(accessAndMobilityConfig))
 	for _, accessAndMobilityData := range accessAndMobilityConfig {
 		nfPlmn := models.PlmnId{
@@ -165,6 +176,15 @@ var SendDeregisterNFInstance = func(ctx context.Context) error {
 		serverConfig.Variables["apiRoot"] = apiRootVar
 	}
 	client := Nnrf_NFManagement.NewAPIClient(configuration)
+
+	// The NF id is stable across restarts, so during a rolling update the new
+	// pod registers under the same id before this one stops. Leave that
+	// registration alone instead of deleting it.
+	if owner := registeredInstanceName(ctx, client, amfSelf.NfId); owner != "" && owner != localInstanceName() {
+		logger.ConsumerLog.Infof("NRF registration %s now belongs to %s, skipping deregistration", amfSelf.NfId, owner)
+		return nil
+	}
+
 	apiDeregisterNFInstanceRequest := client.NFInstanceIDDocumentAPI.DeregisterNFInstance(ctx, amfSelf.NfId)
 	res, err := client.NFInstanceIDDocumentAPI.DeregisterNFInstanceExecute(apiDeregisterNFInstanceRequest)
 	if err != nil {
@@ -177,6 +197,16 @@ var SendDeregisterNFInstance = func(ctx context.Context) error {
 		return nil
 	}
 	return openapi.ReportError("unexpected response code")
+}
+
+// registeredInstanceName returns the NfInstanceName NRF holds for nfId, or ""
+// if it cannot be read.
+func registeredInstanceName(ctx context.Context, client *Nnrf_NFManagement.APIClient, nfId string) string {
+	profile, _, err := client.NFInstanceIDDocumentAPI.GetNFInstanceExecute(client.NFInstanceIDDocumentAPI.GetNFInstance(ctx, nfId))
+	if err != nil || profile == nil {
+		return ""
+	}
+	return profile.GetNfInstanceName()
 }
 
 var SendUpdateNFInstance = func(patchItem []models.PatchItem) (receivedNfProfile *models.NFProfile, problemDetails *models.ProblemDetails, err error) {
