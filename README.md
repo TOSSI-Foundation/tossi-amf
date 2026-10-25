@@ -5,8 +5,6 @@ Copyright 2019 free5GC.org
 
 SPDX-License-Identifier: Apache-2.0
 -->
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/11716/badge)](https://www.bestpractices.dev/projects/11716)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/omec-project/amf/badge)](https://scorecard.dev/viewer/?uri=github.com/omec-project/amf)
 
 # amf
 It is a control plane function in the 5G core network. AMF supports termination

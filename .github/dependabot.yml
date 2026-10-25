@@ -22,9 +22,9 @@ updates:
       opentelemetry:
         patterns:
           - "go.opentelemetry.io/otel*"
-      omec-project:
+      tossi-libs:
         patterns:
-          - "github.com/omec-project/*"
+          - "github.com/Shiva-Marshall/Tossi-libs"
   - package-ecosystem: github-actions
     directory: /
     schedule:
