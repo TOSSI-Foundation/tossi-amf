@@ -10,16 +10,18 @@ package ngap
 import (
 	ctxt "context"
 	"encoding/hex"
+	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"os"
 	"strconv"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	libngap "github.com/Shiva-Marshall/Tossi-libs/ngap"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	libngap "github.com/TOSSI-Foundation/Tossi-libs/ngap"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/aper"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
 	"github.com/omec-project/amf/consumer"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/factory"
@@ -34,7 +36,7 @@ import (
 
 func findRanUeByRanNgapID(ran *context.AmfRan, ranUENGAPID *ngapType.RANUENGAPID) *context.RanUe {
 	if ranUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID is nil")
+		ran.Log.Errorw("RANUENGAPID is nil")
 		return nil
 	}
 	return ran.RanUeFindByRanUeNgapID(ranUENGAPID.Value)
@@ -42,7 +44,7 @@ func findRanUeByRanNgapID(ran *context.AmfRan, ranUENGAPID *ngapType.RANUENGAPID
 
 func findRanUeByAmfNgapID(ran *context.AmfRan, aMFUENGAPID *ngapType.AMFUENGAPID) *context.RanUe {
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID is nil")
+		ran.Log.Errorw("AMFUENGAPID is nil")
 		return nil
 	}
 	return context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
@@ -78,7 +80,7 @@ func recordUnknownSmContext(ranUe *context.RanUe, message string, pduSessionID i
 		log = ranUe.Log
 	}
 
-	log.Errorf("SmContext[PDU Session ID:%d] not found, named by %s", pduSessionID, message)
+	log.Errorw("SmContext[PDU Session ID] not found, named", "pdu_session_id", pduSessionID, "message", message)
 }
 
 func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context.RanUe, *ngapType.AMFUENGAPID) {
@@ -90,18 +92,18 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 	var ranUe *context.RanUe
 
 	if !amfSelf.Rcvd {
-		logger.NgapLog.Errorln("AMF not ready to handle signalling traffic")
+		logger.NgapLog.Errorw("AMF not ready to handle signalling traffic")
 		return nil, nil
 	}
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return nil, nil
 	}
 	switch message.Present {
 	case ngapType.NGAPPDUPresentInitiatingMessage:
 		initiatingMessage := message.InitiatingMessage
 		if initiatingMessage == nil {
-			ran.Log.Errorln("initiatingMessage is nil")
+			ran.Log.Errorw("InitiatingMessage is nil")
 			return nil, nil
 		}
 		switch initiatingMessage.ProcedureCode.Value {
@@ -109,7 +111,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 		case ngapType.ProcedureCodeInitialUEMessage:
 			ngapMsg := initiatingMessage.Value.InitialUEMessage
 			if ngapMsg == nil {
-				ran.Log.Errorln("initialUEMessage is nil")
+				ran.Log.Errorw("InitialUEMessage is nil")
 				return nil, nil
 			}
 			for i := 0; i < len(ngapMsg.ProtocolIEs.List); i++ {
@@ -119,7 +121,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("ranUeNgapID is nil")
+						ran.Log.Errorw("RanUeNgapID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDFiveGSTMSI: // optional, reject
@@ -151,9 +153,9 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					if amfUe, ok := amfSelf.AmfUeFindByGuti(guti); ok {
 						ranUe, err = ran.NewRanUe(rANUENGAPID.Value)
 						if err != nil {
-							ran.Log.Errorf("NewRanUe Error: %+v", err)
+							ran.Log.Errorw("NewRanUe failed", "error", err)
 						}
-						ranUe.Log.Warnf("known UE [GUTI: %s]", guti)
+						ranUe.Log.Warnw("Known UE [GUTI]", "guti", guti)
 						amfUe.AttachRanUe(ranUe)
 					}
 				}
@@ -162,7 +164,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 		case ngapType.ProcedureCodeUplinkNASTransport:
 			ngapMsg := initiatingMessage.Value.UplinkNASTransport
 			if ngapMsg == nil {
-				ran.Log.Errorln("UplinkNasTransport is nil")
+				ran.Log.Errorw("UplinkNasTransport is nil")
 				return nil, nil
 			}
 			for i := 0; i < len(ngapMsg.ProtocolIEs.List); i++ {
@@ -172,7 +174,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RanUeNgapID is nil")
+						ran.Log.Errorw("RanUeNgapID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -189,7 +191,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -206,14 +208,14 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					aMFUENGAPID = ie.Value.AMFUENGAPID
 					ran.Log.Debugln("decode IE AmfUeNgapID")
 					if aMFUENGAPID == nil {
-						ran.Log.Errorln("AMFUENGAPID is nil")
+						ran.Log.Errorw("AMFUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDRANUENGAPID:
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				}
@@ -231,7 +233,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -250,7 +252,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -268,7 +270,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -285,7 +287,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -304,7 +306,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -322,7 +324,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					aMFUENGAPID = ie.Value.SourceAMFUENGAPID
 					ran.Log.Debugln("decode IE AmfUeNgapID")
 					if aMFUENGAPID == nil {
-						ran.Log.Errorln("AMFUENGAPID is nil")
+						ran.Log.Errorw("AMFUENGAPID is nil")
 						return nil, nil
 					}
 				}
@@ -340,7 +342,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					aMFUENGAPID = ie.Value.AMFUENGAPID
 					ran.Log.Debugln("decode IE AmfUeNgapID")
 					if aMFUENGAPID == nil {
-						ran.Log.Errorln("AMFUENGAPID is nil")
+						ran.Log.Errorw("AMFUENGAPID is nil")
 						return nil, nil
 					}
 				}
@@ -354,7 +356,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 	case ngapType.NGAPPDUPresentSuccessfulOutcome:
 		successfulOutcome := message.SuccessfulOutcome
 		if successfulOutcome == nil {
-			ran.Log.Errorln("successfulOutcome is nil")
+			ran.Log.Errorw("SuccessfulOutcome is nil")
 			return nil, nil
 		}
 
@@ -369,7 +371,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					aMFUENGAPID = ie.Value.AMFUENGAPID
 					ran.Log.Debugln("decode IE AmfUeNgapID")
 					if aMFUENGAPID == nil {
-						ran.Log.Errorln("AMFUENGAPID is nil")
+						ran.Log.Errorw("AMFUENGAPID is nil")
 						return nil, nil
 					}
 				}
@@ -385,7 +387,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -405,7 +407,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -423,7 +425,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -441,7 +443,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -459,7 +461,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -477,7 +479,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					aMFUENGAPID = ie.Value.AMFUENGAPID
 					ran.Log.Debugln("decode IE AmfUeNgapID")
 					if aMFUENGAPID == nil {
-						ran.Log.Errorln("AMFUENGAPID is nil")
+						ran.Log.Errorw("AMFUENGAPID is nil")
 						return nil, nil
 					}
 				}
@@ -487,7 +489,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 	case ngapType.NGAPPDUPresentUnsuccessfulOutcome:
 		unsuccessfulOutcome := message.UnsuccessfulOutcome
 		if unsuccessfulOutcome == nil {
-			ran.Log.Errorln("unsuccessfulOutcome is nil")
+			ran.Log.Errorw("UnsuccessfulOutcome is nil")
 			return nil, nil
 		}
 		switch unsuccessfulOutcome.ProcedureCode.Value {
@@ -501,7 +503,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -519,7 +521,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					rANUENGAPID = ie.Value.RANUENGAPID
 					ran.Log.Debugln("decode IE RanUeNgapID")
 					if rANUENGAPID == nil {
-						ran.Log.Errorln("RANUENGAPID is nil")
+						ran.Log.Errorw("RANUENGAPID is nil")
 						return nil, nil
 					}
 				case ngapType.ProtocolIEIDAMFUENGAPID:
@@ -537,7 +539,7 @@ func FetchRanUeContext(ran *context.AmfRan, message *ngapType.NGAPPDU) (*context
 					aMFUENGAPID = ie.Value.AMFUENGAPID
 					ran.Log.Debugln("decode IE AmfUeNgapID")
 					if aMFUENGAPID == nil {
-						ran.Log.Errorln("AMFUENGAPID is nil")
+						ran.Log.Errorw("AMFUENGAPID is nil")
 						return nil, nil
 					}
 				}
@@ -557,7 +559,7 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	var cause ngapType.Cause
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	sendResponse := false
@@ -578,15 +580,15 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 
 		initiatingMessage := message.InitiatingMessage
 		if initiatingMessage == nil {
-			ran.Log.Errorln("InitiatingMessage is nil")
+			ran.Log.Errorw("InitiatingMessage is nil")
 			return false
 		}
 		nGSetupRequest := initiatingMessage.Value.NGSetup
 		if nGSetupRequest == nil {
-			ran.Log.Errorln("NGSetupRequest is nil")
+			ran.Log.Errorw("NGSetupRequest is nil")
 			return false
 		}
-		ran.Log.Infoln("handle NG Setup request")
+		ran.Log.Infow("NG Setup request received", "ies", len(nGSetupRequest.ProtocolIEs.List))
 		for i := 0; i < len(nGSetupRequest.ProtocolIEs.List); i++ {
 			ie := nGSetupRequest.ProtocolIEs.List[i]
 			switch ie.Id.Value {
@@ -594,35 +596,35 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 				globalRANNodeID = ie.Value.GlobalRANNodeID
 				ran.Log.Debugln("decode IE GlobalRANNodeID")
 				if globalRANNodeID == nil {
-					ran.Log.Errorln("GlobalRANNodeID is nil")
+					ran.Log.Errorw("GlobalRANNodeID is nil")
 					return false
 				}
 			case ngapType.ProtocolIEIDSupportedTAList:
 				supportedTAList = ie.Value.SupportedTAList
 				ran.Log.Debugln("decode IE SupportedTAList")
 				if supportedTAList == nil {
-					ran.Log.Errorln("SupportedTAList is nil")
+					ran.Log.Errorw("SupportedTAList is nil")
 					return false
 				}
 			case ngapType.ProtocolIEIDRANNodeName:
 				rANNodeName = ie.Value.RANNodeName
 				ran.Log.Debugln("decode IE RANNodeName")
 				if rANNodeName == nil {
-					ran.Log.Errorln("RANNodeName is nil")
+					ran.Log.Errorw("RANNodeName is nil")
 					return false
 				}
 			case ngapType.ProtocolIEIDDefaultPagingDRX:
 				pagingDRX = ie.Value.DefaultPagingDRX
 				ran.Log.Debugln("decode IE DefaultPagingDRX")
 				if pagingDRX == nil {
-					ran.Log.Errorln("DefaultPagingDRX is nil")
+					ran.Log.Errorw("DefaultPagingDRX is nil")
 					return false
 				}
 			}
 		}
 		if globalRANNodeID != nil {
 			if err := ran.SetRanId(globalRANNodeID); err != nil {
-				ran.Log.Errorf("%v", err)
+				ran.Log.Errorw("NG setup request failed", "error", err)
 				cause.Present = ngapType.CausePresentMisc
 				cause.Misc = &ngapType.CauseMisc{
 					Value: ngapType.CauseMiscPresentUnspecified,
@@ -638,7 +640,7 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 			ran.Log.Debugf("PagingDRX[%d]", pagingDRX.Value)
 		}
 		if supportedTAList == nil {
-			ran.Log.Warnln("NG-Setup failure: SupportedTAList is missing")
+			ran.Log.Warnw("NG Setup refused: the request lists no tracking area", "gnb_id", ran.GnbId, "gnb_name", ran.Name)
 			cause.Present = ngapType.CausePresentMisc
 			cause.Misc = &ngapType.CauseMisc{Value: ngapType.CauseMiscPresentUnspecified}
 			// The RAN Node Name IE above may already have renamed ran, but this failure
@@ -681,7 +683,7 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 				broadcastPLMNItem := supportedTAItem.BroadcastPLMNList.List[j]
 				plmnId, err := ngapConvert.PlmnIdToModels(broadcastPLMNItem.PLMNIdentity)
 				if err != nil {
-					ran.Log.Errorf("decode supported TA PLMN failed: %+v", err)
+					ran.Log.Errorw("Decode supported TA PLMN failed", "error", err)
 					continue
 				}
 				plmnIdCopy := plmnId
@@ -692,7 +694,7 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 					if len(supportedTAI.SNssaiList) < capOfSNssaiList {
 						snssai, err := ngapConvert.SNssaiToModels(tAISliceSupportItem.SNSSAI)
 						if err != nil {
-							ran.Log.Errorf("decode supported TA S-NSSAI failed: %+v", err)
+							ran.Log.Errorw("Decode supported TA S-NSSAI failed", "error", err)
 							continue
 						}
 						supportedTAI.SNssaiList = append(supportedTAI.SNssaiList, snssai)
@@ -709,8 +711,16 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 			}
 		}
 
+		drx := "-"
+		if pagingDRX != nil {
+			drx = pagingDRXText(pagingDRX.Value)
+		}
+		ran.Log.Infow("NG Setup request details", "gnb_id", ran.GnbId, "gnb_name", ran.Name, "plmn", context.SupportedPlmnsText(ran.SupportedTAList),
+			"tac", context.SupportedTacsText(ran.SupportedTAList), "slices", context.SupportedSlicesText(ran.SupportedTAList),
+			"paging_drx", drx)
+
 		if len(ran.SupportedTAList) == 0 {
-			ran.Log.Warnln("NG-Setup failure: No supported TA exist in NG-Setup request")
+			ran.Log.Warnw("NG Setup refused: no usable tracking area in the request", "gnb_id", ran.GnbId, "gnb_name", ran.Name)
 			cause.Present = ngapType.CausePresentMisc
 			cause.Misc = &ngapType.CauseMisc{
 				Value: ngapType.CauseMiscPresentUnspecified,
@@ -721,8 +731,8 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 			copy(taiList, context.AMF_Self().SupportTaiLists)
 			for i := range taiList {
 				taiList[i].Tac = util.TACConfigToModels(taiList[i].Tac)
-				ran.Log.Infof("Supported Tai List in AMF Plmn: %v, Tac: 0x%v Tac: %v", taiList[i].PlmnId, taiList[i].Tac, context.AMF_Self().SupportTaiLists[i].Tac)
 			}
+			ran.Log.Infow("Tracking areas this AMF serves", "tai", context.TaisText(taiList))
 
 			for i, tai := range ran.SupportedTAList {
 				if context.InTaiList(tai.Tai, taiList) {
@@ -732,7 +742,8 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 				}
 			}
 			if !found {
-				ran.Log.Warnln("NG-Setup failure: Cannot find Served TAI in AMF")
+				ran.Log.Warnw("NG Setup refused: none of the gNB's tracking areas is served by this AMF", "gnb_id", ran.GnbId, "gnb_name", ran.Name,
+					"gnb_tai", gnbTais(ran.SupportedTAList), "amf_tai", context.TaisText(taiList), "cause", "unknown-PLMN-or-SNPN")
 				cause.Present = ngapType.CausePresentMisc
 				cause.Misc = &ngapType.CauseMisc{
 					Value: ngapType.CauseMiscPresentUnknownPLMNOrSNPN,
@@ -771,7 +782,7 @@ func HandleNGSetupRequest(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 		}
 		if *factory.AmfConfig.Configuration.KafkaInfo.EnableKafka {
 			if err := metrics.StatWriter.PublishNfStatusEvent(gnbStatus); err != nil {
-				ran.Log.Errorf("Could not publish NfStatusEvent: %v", err)
+				ran.Log.Errorw("Could not publish NfStatusEvent", "nf_status_event", err)
 			}
 		}
 	} else {
@@ -786,22 +797,22 @@ func HandleUplinkNasTransport(ctx ctxt.Context, ran *context.AmfRan, message *ng
 	var userLocationInformation *ngapType.UserLocationInformation
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 
 	uplinkNasTransport := initiatingMessage.Value.UplinkNASTransport
 	if uplinkNasTransport == nil {
-		ran.Log.Errorln("UplinkNasTransport is nil")
+		ran.Log.Errorw("UplinkNasTransport is nil")
 		return
 	}
-	ran.Log.Infoln("handle Uplink Nas Transport")
+	ran.Log.Infow("Uplink NAS transport received", "gnb_name", ran.Name)
 
 	for i := 0; i < len(uplinkNasTransport.ProtocolIEs.List); i++ {
 		ie := uplinkNasTransport.ProtocolIEs.List[i]
@@ -810,49 +821,49 @@ func HandleUplinkNasTransport(ctx ctxt.Context, ran *context.AmfRan, message *ng
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDNASPDU:
 			nASPDU = ie.Value.NASPDU
 			ran.Log.Debugln("decode IE NasPdu")
 			if nASPDU == nil {
-				ran.Log.Errorln("nASPDU is nil")
+				ran.Log.Errorw("NASPDU is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation:
 			userLocationInformation = ie.Value.UserLocationInformation
 			ran.Log.Debugln("decode IE UserLocationInformation")
 			if userLocationInformation == nil {
-				ran.Log.Errorln("UserLocationInformation is nil")
+				ran.Log.Errorw("UserLocationInformation is nil")
 				return
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from UplinkNasTransport")
+		ran.Log.Errorw("RANUENGAPID IE missing from UplinkNasTransport")
 		return
 	}
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID IE missing from UplinkNasTransport")
+		ran.Log.Errorw("AMFUENGAPID IE missing from UplinkNasTransport")
 		return
 	}
 	if nASPDU == nil {
-		ran.Log.Errorln("NASPDU IE missing from UplinkNasTransport")
+		ran.Log.Errorw("NASPDU IE missing from UplinkNasTransport")
 		return
 	}
 
 	ranUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -861,14 +872,13 @@ func HandleUplinkNasTransport(ctx ctxt.Context, ran *context.AmfRan, message *ng
 	if amfUe == nil {
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("Uplink NAS transport failed", "error", err)
 		}
-		ran.Log.Errorf("No UE Context of RanUe with RANUENGAPID[%d] AMFUENGAPID[%d] ",
-			rANUENGAPID.Value, aMFUENGAPID.Value)
+		ran.Log.Errorw("No UE Context of RanUe AMFUENGAPID", "ran_ue_ngap_id", rANUENGAPID.Value, "amf_ue_ngap_id", aMFUENGAPID.Value)
 		return
 	}
 
-	ranUe.Log.Infof("Uplink NAS Transport (RAN UE NGAP ID: %d)", ranUe.RanUeNgapId)
+	ranUe.Log.Infow("Uplink NAS transport for the UE", "ran_ue_ngap_id", ranUe.RanUeNgapId)
 
 	if userLocationInformation != nil {
 		ranUe.UpdateLocation(userLocationInformation)
@@ -882,21 +892,21 @@ func HandleNGReset(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	var resetType *ngapType.ResetType
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	nGReset := initiatingMessage.Value.NGReset
 	if nGReset == nil {
-		ran.Log.Errorln("NGReset is nil")
+		ran.Log.Errorw("NGReset is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle NG Reset")
+	ran.Log.Infow("NG reset received from the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range nGReset.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -904,20 +914,20 @@ func HandleNGReset(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Errorln("Cause is nil")
+				ran.Log.Errorw("Cause is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDResetType:
 			resetType = ie.Value.ResetType
 			ran.Log.Debugln("decode IE ResetType")
 			if resetType == nil {
-				ran.Log.Errorln("ResetType is nil")
+				ran.Log.Errorw("ResetType is nil")
 				return
 			}
 		}
 	}
 	if resetType == nil {
-		ran.Log.Errorln("ResetType is missing")
+		ran.Log.Errorw("ResetType is missing")
 		return
 	}
 
@@ -933,7 +943,7 @@ func HandleNGReset(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 
 		partOfNGInterface := resetType.PartOfNGInterface
 		if partOfNGInterface == nil {
-			ran.Log.Errorln("PartOfNGInterface is nil")
+			ran.Log.Errorw("PartOfNGInterface is nil")
 			return
 		}
 
@@ -954,24 +964,24 @@ func HandleNGReset(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 			}
 
 			if ranUe == nil {
-				ran.Log.Warnln("Cannot not find UE Context")
+				ran.Log.Warnw("Cannot not find UE Context")
 				if ueAssociatedLogicalNGConnectionItem.AMFUENGAPID != nil {
-					ran.Log.Warnf("AmfUeNgapID[%d]", ueAssociatedLogicalNGConnectionItem.AMFUENGAPID.Value)
+					ran.Log.Warnw("AmfUeNgapID", "amf_ue_ngap_id", ueAssociatedLogicalNGConnectionItem.AMFUENGAPID.Value)
 				}
 				if ueAssociatedLogicalNGConnectionItem.RANUENGAPID != nil {
-					ran.Log.Warnf("RanUeNgapID[%d]", ueAssociatedLogicalNGConnectionItem.RANUENGAPID.Value)
+					ran.Log.Warnw("NG reset covers this UE", "ran_ue_ngap_id", ueAssociatedLogicalNGConnectionItem.RANUENGAPID.Value)
 				}
 				continue
 			}
 
 			err := ranUe.Remove()
 			if err != nil {
-				ran.Log.Errorln(err.Error())
+				ran.Log.Errorw("NG reset failed", "error", err)
 			}
 		}
 		ngap_message.SendNGResetAcknowledge(ran, partOfNGInterface, nil)
 	default:
-		ran.Log.Warnf("Invalid ResetType[%d]", resetType.Present)
+		ran.Log.Warnw("Invalid ResetType", "reset_type", resetType.Present)
 	}
 }
 
@@ -980,21 +990,21 @@ func HandleNGResetAcknowledge(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	nGResetAcknowledge := successfulOutcome.Value.NGReset
 	if nGResetAcknowledge == nil {
-		ran.Log.Errorln("NGResetAcknowledge is nil")
+		ran.Log.Errorw("NGResetAcknowledge is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle NG Reset Acknowledge")
+	ran.Log.Infow("NG reset acknowledged by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range nGResetAcknowledge.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -1032,21 +1042,21 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	uEContextReleaseComplete := successfulOutcome.Value.UEContextRelease
 	if uEContextReleaseComplete == nil {
-		ran.Log.Errorln("NGResetAcknowledge is nil")
+		ran.Log.Errorw("NGResetAcknowledge is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle UE Context Release Complete")
+	ran.Log.Infow("UE context release completed by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range uEContextReleaseComplete.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -1054,14 +1064,14 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation:
@@ -1071,7 +1081,7 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 			infoOnRecommendedCellsAndRANNodesForPaging = ie.Value.InfoOnRecommendedCellsAndRANNodesForPaging
 			ran.Log.Debugln("decode IE InfoOnRecommendedCellsAndRANNodesForPaging")
 			if infoOnRecommendedCellsAndRANNodesForPaging != nil {
-				ran.Log.Warnln("IE infoOnRecommendedCellsAndRANNodesForPaging is not support")
+				ran.Log.Warnw("IE infoOnRecommendedCellsAndRANNodesForPaging is not support")
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceListCxtRelCpl:
 			pDUSessionResourceList = ie.Value.PDUSessionResourceListCxtRelCpl
@@ -1083,13 +1093,13 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 	}
 
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID IE missing from UEContextReleaseComplete")
+		ran.Log.Errorw("AMFUENGAPID IE missing from UEContextReleaseComplete")
 		return
 	}
 
 	ranUe := findRanUeByAmfNgapID(ran, aMFUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No RanUe Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+		ran.Log.Errorw("No RanUe Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -1110,21 +1120,20 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 	ranUe.Ran = ran
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ran.Log.Infof("release UE Context: RanUe[AmfUeNgapId: %d]", ranUe.AmfUeNgapId)
+		ran.Log.Infow("Release UE Context: RanUe[AmfUeNgapId]", "amf_ue_ngap_id", ranUe.AmfUeNgapId)
 		context.DetachSourceUeTargetUe(ranUe)
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("UE context release complete failed", "error", err)
 		}
 		return
 	}
 	if currentRanUe := amfUe.GetRanUe(ran.AnType); currentRanUe != nil && currentRanUe != ranUe {
-		ran.Log.Infof("release UE Context for stale RanUe[AmfUeNgapId: %d]; keeping current RanUe[AmfUeNgapId: %d]",
-			ranUe.AmfUeNgapId, currentRanUe.AmfUeNgapId)
+		ran.Log.Infow("Release UE Context for stale RanUe[AmfUeNgapId]; keeping current RanUe[AmfUeNgapId]", "amf_ue_ngap_id", ranUe.AmfUeNgapId, "amf_ue_ngap_id_2", currentRanUe.AmfUeNgapId)
 		context.DetachSourceUeTargetUe(ranUe)
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("UE context release complete failed", "error", err)
 		}
 		return
 	}
@@ -1143,7 +1152,7 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 				recommendedCell.NgRanCGI.NRCGI = new(models.Ncgi)
 				plmnID, err := ngapConvert.PlmnIdToModels(item.NGRANCGI.NRCGI.PLMNIdentity)
 				if err != nil {
-					ran.Log.Errorf("decode recommended NR CGI PLMN failed: %+v", err)
+					ran.Log.Errorw("Decode recommended NR CGI PLMN failed", "error", err)
 					skipRecommendedCell = true
 					break
 				}
@@ -1155,7 +1164,7 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 				recommendedCell.NgRanCGI.EUTRACGI = new(models.Ecgi)
 				plmnID, err := ngapConvert.PlmnIdToModels(item.NGRANCGI.EUTRACGI.PLMNIdentity)
 				if err != nil {
-					ran.Log.Errorf("decode recommended EUTRA CGI PLMN failed: %+v", err)
+					ran.Log.Errorw("Decode recommended EUTRA CGI PLMN failed", "error", err)
 					skipRecommendedCell = true
 					break
 				}
@@ -1193,7 +1202,7 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 				recommendedRanNode.Present = context.RecommendRanNodePresentTAI
 				tai, err := ngapConvert.TaiToModels(*item.AMFPagingTarget.TAI)
 				if err != nil {
-					ran.Log.Errorf("decode recommended paging TAI failed: %+v", err)
+					ran.Log.Errorw("Decode recommended paging TAI failed", "error", err)
 					continue
 				}
 				recommendedRanNode.Tai = &tai
@@ -1210,13 +1219,13 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 		}
 	}
 	if amfUe.GetOnGoing(ran.AnType).Procedure == context.OnGoingProcedureN2Handover {
-		ranUe.Log.Infof("Setting target UE on going procedure to nothing after N2 Handover")
+		ranUe.Log.Infow("Setting target UE on going procedure to nothing after N2 Handover")
 		amfUe.SetOnGoing(ran.AnType, &context.OnGoingProcedureWithPrio{
 			Procedure: context.OnGoingProcedureNothing,
 		})
 	} else {
 		if amfUe.State[ran.AnType].Is(context.Registered) {
-			ranUe.Log.Infoln("Rel Ue Context in GMM-Registered")
+			ranUe.Log.Infow("Rel Ue Context in GMM-Registered")
 			if pDUSessionResourceList != nil {
 				for _, pduSessionReourceItem := range pDUSessionResourceList.List {
 					pduSessionID := int32(pduSessionReourceItem.PDUSessionID.Value)
@@ -1227,20 +1236,20 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 					}
 					response, _, _, err := consumer.SendUpdateSmContextDeactivateUpCnxState(ctx, amfUe, smContext, cause)
 					if err != nil {
-						ran.Log.Errorf("Send Update SmContextDeactivate UpCnxState Error[%s]", err.Error())
+						ran.Log.Errorw("Send Update SmContextDeactivate UpCnxState failed", "error", err)
 					} else if response == nil {
-						ran.Log.Errorln("Send Update SmContextDeactivate UpCnxState Error")
+						ran.Log.Errorw("Send Update SmContextDeactivate UpCnxState Error")
 					}
 				}
 			} else {
-				ranUe.Log.Infoln("Pdu Session IDs not received from gNB, Releasing the UE Context with SMF using local context")
+				ranUe.Log.Infow("Pdu Session IDs not received from gNB, Releasing the UE Context with SMF using local context")
 				amfUe.SmContextList.Range(func(key, value interface{}) bool {
 					smContext := value.(*context.SmContext)
 					response, _, _, err := consumer.SendUpdateSmContextDeactivateUpCnxState(ctx, amfUe, smContext, cause)
 					if err != nil {
-						ran.Log.Errorf("Send Update SmContextDeactivate UpCnxState Error[%s]", err.Error())
+						ran.Log.Errorw("Send Update SmContextDeactivate UpCnxState failed", "error", err)
 					} else if response == nil {
-						ran.Log.Errorln("Send Update SmContextDeactivate UpCnxState Error")
+						ran.Log.Errorw("Send Update SmContextDeactivate UpCnxState Error")
 					}
 					return true
 				})
@@ -1252,24 +1261,24 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 	amfUe.SetReleaseCause(ran.AnType, nil)
 	switch ranUe.ReleaseAction {
 	case context.UeContextN2NormalRelease:
-		ran.Log.Infof("Release UE[%s] Context : N2 Connection Release", amfUe.GetSupi())
+		ran.Log.Infow("UE context release done: N2 connection released, the UE stays registered", amfUe.LogFacts()...)
 		// amfUe.DetachRanUe(ran.AnType)
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("UE context release complete failed", "error", err)
 		}
 		amfUe.PublishUeCtxtInfo(ran.AnType)
 		context.StoreContextInDB(amfUe)
 	case context.UeContextReleaseUeContext:
-		ran.Log.Infof("Release UE[%s] Context : Release Ue Context", amfUe.GetSupi())
+		ran.Log.Infow("UE context release done: the UE context is removed", amfUe.LogFacts()...)
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("UE context release complete failed", "error", err)
 		}
 
 		// Valid Security is not exist for this UE then only delete AMfUe Context
 		if !amfUe.SecurityContextAvailable {
-			ran.Log.Infof("Valid Security is not exist for the UE[%s], so deleting AmfUe Context", amfUe.GetSupi())
+			ran.Log.Infow("The UE has no valid security context: its AMF context is deleted", amfUe.LogFacts()...)
 			// Remove() tears down every access, so force Del regardless of the other access's state.
 			amfUe.PublishUeCtxtInfoOnRemoval(ran.AnType)
 			amfUe.Remove()
@@ -1279,39 +1288,39 @@ func HandleUEContextReleaseComplete(ctx ctxt.Context, ran *context.AmfRan, messa
 			context.StoreContextInDB(amfUe)
 		}
 	case context.UeContextReleaseDueToNwInitiatedDeregistraion:
-		ran.Log.Infof("Release UE[%s] Context Due to Nw Initiated: Release Ue Context", amfUe.GetSupi())
+		ran.Log.Infow("UE context release done (network-initiated deregistration): the UE context is removed", amfUe.LogFacts()...)
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("UE context release complete failed", "error", err)
 		}
 		// Remove() tears down every access, so force Del regardless of the other access's state.
 		amfUe.PublishUeCtxtInfoOnRemoval(ran.AnType)
 		amfUe.Remove()
 		context.DeleteContextFromDB(amfUe)
 	case context.UeContextReleaseHandover:
-		ran.Log.Infof("Release UE[%s] Context : Release for Handover", amfUe.GetSupi())
+		ran.Log.Infow("UE context release done: released at the source gNB for a handover", amfUe.LogFacts()...)
 		// TODO: it's a workaround, need to fix it.
 		targetRanUe := context.AMF_Self().RanUeFindByAmfUeNgapID(ranUe.TargetUe.AmfUeNgapId)
 
 		if targetRanUe == nil {
-			ran.Log.Errorf("targetRanUe is nil for AmfUeNgapId: %v", ranUe.TargetUe.AmfUeNgapId)
+			ran.Log.Errorw("TargetRanUe is nil", "amf_ue_ngap_id", tossilog.Text(ranUe.TargetUe.AmfUeNgapId))
 			return
 		}
 		// If target UE RAN is nil, set it to current RAN
 		if targetRanUe.Ran == nil {
-			ran.Log.Warnf("targetRanUe RAN is nil - Setting current RAN for target UE with AmfUeNgapId: %v", ranUe.TargetUe.AmfUeNgapId)
+			ran.Log.Warnw("TargetRanUe RAN is nil - Setting current RAN for target UE", "amf_ue_ngap_id", tossilog.Text(ranUe.TargetUe.AmfUeNgapId))
 			targetRanUe.Ran = ran
 		}
 		context.DetachSourceUeTargetUe(ranUe)
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("UE context release complete failed", "error", err)
 		}
 		amfUe.AttachRanUe(targetRanUe)
 		amfUe.PublishUeCtxtInfo(ran.AnType)
 		// Todo: remove indirect tunnel
 	default:
-		ran.Log.Errorf("Invalid Release Action[%d]", ranUe.ReleaseAction)
+		ran.Log.Errorw("Invalid Release Action", "release_action", ranUe.ReleaseAction)
 	}
 }
 
@@ -1323,21 +1332,21 @@ func HandlePDUSessionResourceReleaseResponse(ctx ctxt.Context, ran *context.AmfR
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	pDUSessionResourceReleaseResponse := successfulOutcome.Value.PDUSessionResourceRelease
 	if pDUSessionResourceReleaseResponse == nil {
-		ran.Log.Errorln("PDUSessionResourceReleaseResponse is nil")
+		ran.Log.Errorw("PDUSessionResourceReleaseResponse is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle PDU Session Resource Release Response")
+	ran.Log.Infow("PDU session resources released by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range pDUSessionResourceReleaseResponse.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -1345,21 +1354,21 @@ func HandlePDUSessionResourceReleaseResponse(ctx ctxt.Context, ran *context.AmfR
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUENgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceReleasedListRelRes:
 			pDUSessionResourceReleasedList = ie.Value.PDUSessionResourceReleasedListRelRes
 			ran.Log.Debugln("decode IE PDUSessionResourceReleasedList")
 			if pDUSessionResourceReleasedList == nil {
-				ran.Log.Errorln("PDUSessionResourceReleasedList is nil")
+				ran.Log.Errorw("PDUSessionResourceReleasedList is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation:
@@ -1372,13 +1381,13 @@ func HandlePDUSessionResourceReleaseResponse(ctx ctxt.Context, ran *context.AmfR
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from PDUSessionResourceReleaseResponse")
+		ran.Log.Errorw("RANUENGAPID IE missing from PDUSessionResourceReleaseResponse")
 		return
 	}
 
 	ranUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -1392,7 +1401,7 @@ func HandlePDUSessionResourceReleaseResponse(ctx ctxt.Context, ran *context.AmfR
 
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ranUe.Log.Errorln("amfUe is nil")
+		ranUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 	if pDUSessionResourceReleasedList != nil {
@@ -1413,12 +1422,11 @@ func HandlePDUSessionResourceReleaseResponse(ctx ctxt.Context, ran *context.AmfR
 			}
 			// TODO: error handling
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceReleaseResponse] Error: %+v", err)
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceReleaseResponse] failed", "error", err)
 			} else if responseErr != nil && responseErr.JsonData != nil && responseErr.JsonData.Error.Cause != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceReleaseResponse] Error: %+v",
-					responseErr.JsonData.Error.GetCause())
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceReleaseResponse] Error", "cause", tossilog.Text(responseErr.JsonData.Error.GetCause()))
 			} else if problemDetail != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceReleaseResponse] Failed: %+v", problemDetail)
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceReleaseResponse] Failed", "problem_detail", tossilog.Text(problemDetail))
 			}
 		}
 	}
@@ -1432,21 +1440,21 @@ func HandleUERadioCapabilityCheckResponse(ran *context.AmfRan, message *ngapType
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 
 	uERadioCapabilityCheckResponse := successfulOutcome.Value.UERadioCapabilityCheck
 	if uERadioCapabilityCheckResponse == nil {
-		ran.Log.Errorln("UERadioCapabilityCheckResponse is nil")
+		ran.Log.Errorw("UERadioCapabilityCheckResponse is nil")
 		return
 	}
-	ran.Log.Infoln("handle UE Radio Capability Check Response")
+	ran.Log.Infow("UE radio capability check answered by the gNB", "gnb_name", ran.Name)
 
 	for i := 0; i < len(uERadioCapabilityCheckResponse.ProtocolIEs.List); i++ {
 		ie := uERadioCapabilityCheckResponse.ProtocolIEs.List[i]
@@ -1455,21 +1463,21 @@ func HandleUERadioCapabilityCheckResponse(ran *context.AmfRan, message *ngapType
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDIMSVoiceSupportIndicator:
 			iMSVoiceSupportIndicator = ie.Value.IMSVoiceSupportIndicator
 			ran.Log.Debugln("decode IE IMSVoiceSupportIndicator")
 			if iMSVoiceSupportIndicator == nil {
-				ran.Log.Errorln("iMSVoiceSupportIndicator is nil")
+				ran.Log.Errorw("IMSVoiceSupportIndicator is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDCriticalityDiagnostics:
@@ -1478,13 +1486,13 @@ func HandleUERadioCapabilityCheckResponse(ran *context.AmfRan, message *ngapType
 		}
 	}
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is missing")
+		ran.Log.Errorw("RanUeNgapID is missing")
 		return
 	}
 
 	ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -1503,21 +1511,21 @@ func HandleLocationReportingFailureIndication(ran *context.AmfRan, message *ngap
 	var cause *ngapType.Cause
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	locationReportingFailureIndication := initiatingMessage.Value.LocationReportingFailureIndication
 	if locationReportingFailureIndication == nil {
-		ran.Log.Errorln("LocationReportingFailureIndication is nil")
+		ran.Log.Errorw("LocationReportingFailureIndication is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Location Reporting Failure Indication")
+	ran.Log.Infow("Location reporting failed at the gNB", "gnb_name", ran.Name)
 
 	for i := 0; i < len(locationReportingFailureIndication.ProtocolIEs.List); i++ {
 		ie := locationReportingFailureIndication.ProtocolIEs.List[i]
@@ -1526,33 +1534,33 @@ func HandleLocationReportingFailureIndication(ran *context.AmfRan, message *ngap
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDCause:
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Errorln("Cause is nil")
+				ran.Log.Errorw("Cause is nil")
 				return
 			}
 		}
 	}
 
 	if cause == nil {
-		ran.Log.Errorln("Cause is nil")
+		ran.Log.Errorw("Cause is nil")
 		return
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is nil")
+		ran.Log.Errorw("RanUeNgapID is nil")
 		return
 	}
 
@@ -1560,7 +1568,7 @@ func HandleLocationReportingFailureIndication(ran *context.AmfRan, message *ngap
 
 	ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 }
@@ -1580,23 +1588,23 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	var iesCriticalityDiagnostics ngapType.CriticalityDiagnosticsIEList
 
 	if !amfSelf.Rcvd {
-		logger.NgapLog.Errorln("AMF not ready to handle signalling traffic")
+		logger.NgapLog.Errorw("AMF not ready to handle signalling traffic")
 		return
 	}
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	initialUEMessage := initiatingMessage.Value.InitialUEMessage
 	if initialUEMessage == nil {
-		ran.Log.Errorln("InitialUEMessage is nil")
+		ran.Log.Errorw("InitialUEMessage is nil")
 		return
 	}
 
@@ -1623,7 +1631,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 		}
 	}
 
-	ran.Log.Infoln("handle Initial UE Message")
+	ran.Log.Infow("UE arrived at the gNB (Initial UE Message)", "gnb_name", ran.Name)
 
 	for _, ie := range initialUEMessage.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -1631,7 +1639,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				item := buildCriticalityDiagnosticsIEItem(
 					ngapType.ProtocolIEIDRANUENGAPID)
 				iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
@@ -1640,7 +1648,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 			nASPDU = ie.Value.NASPDU
 			ran.Log.Debugln("decode IE NasPdu")
 			if nASPDU == nil {
-				ran.Log.Errorln("NasPdu is nil")
+				ran.Log.Errorw("NasPdu is nil")
 				item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDNASPDU)
 				iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 			}
@@ -1648,7 +1656,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 			userLocationInformation = ie.Value.UserLocationInformation
 			ran.Log.Debugln("decode IE UserLocationInformation")
 			if userLocationInformation == nil {
-				ran.Log.Errorln("UserLocationInformation is nil")
+				ran.Log.Errorw("UserLocationInformation is nil")
 				item := buildCriticalityDiagnosticsIEItem(
 					ngapType.ProtocolIEIDUserLocationInformation)
 				iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
@@ -1684,11 +1692,11 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from InitialUEMessage")
+		ran.Log.Errorw("RANUENGAPID IE missing from InitialUEMessage")
 		return
 	}
 	if nASPDU == nil {
-		ran.Log.Errorln("NASPDU IE missing from InitialUEMessage")
+		ran.Log.Errorw("NASPDU IE missing from InitialUEMessage")
 		return
 	}
 
@@ -1696,7 +1704,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	if ranUe != nil && ranUe.AmfUe == nil {
 		err := ranUe.Remove()
 		if err != nil {
-			ran.Log.Errorln(err.Error())
+			ran.Log.Errorw("Initial UE message failed", "error", err)
 		}
 		ranUe = nil
 	}
@@ -1704,7 +1712,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 		var err error
 		ranUe, err = ran.NewRanUe(rANUENGAPID.Value)
 		if err != nil {
-			ran.Log.Errorf("NewRanUe Error: %+v", err)
+			ran.Log.Errorw("NewRanUe failed", "error", err)
 		}
 		ran.Log.Debugf("New RanUe [RanUeNgapID: %d]", ranUe.RanUeNgapId)
 
@@ -1728,14 +1736,14 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 			// Described in TS 23.502 4.2.2.2.2 step 4 (without UDSF deployment)
 
 			if amfUe, ok := amfSelf.AmfUeFindByGuti(guti); !ok {
-				ranUe.Log.Warnf("Unknown UE [GUTI: %s]", guti)
+				ranUe.Log.Warnw("Unknown UE [GUTI]", "guti", guti)
 			} else {
 				ranUe.Log.Debugf("find AmfUe [GUTI: %s]", guti)
 				/* checking the guti-ue belongs to this amf instance */
 				if amfSelf.EnableDbStore {
 					id, err := amfSelf.Drsm.FindOwnerInt32ID(amfUe.GetTmsi())
 					if err != nil {
-						ranUe.Log.Errorf("error checking the guti-ue in this instance: %v", err)
+						ranUe.Log.Errorw("Error checking the guti-ue in this instance", "error", err)
 					}
 					if id != nil && id.PodName != os.Getenv("HOSTNAME") && amfSelf.EnableSctpLb {
 						rsp := &tossiAmfServer.AmfMessage{}
@@ -1750,7 +1758,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 							ranUe.AmfUe.Remove()
 						} else if ranUe != nil {
 							if err := ranUe.Remove(); err != nil {
-								ranUe.Log.Errorf("could not remove ranUe: %v", err)
+								ranUe.Log.Errorw("Could not remove ranUe", "ran_ue", err)
 							}
 						}
 						ran.Amf2RanMsgChan <- rsp
@@ -1806,7 +1814,7 @@ func HandleInitialUEMessage(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 
 	pdu, err := libngap.Encoder(*message)
 	if err != nil {
-		ran.Log.Errorf("libngap Encoder Error: %+v", err)
+		ran.Log.Errorw("Libngap Encoder failed", "error", err)
 	}
 	ranUe.InitialUEMessage = pdu
 	if amfSelf.EnableSctpLb {
@@ -1825,21 +1833,21 @@ func HandlePDUSessionResourceSetupResponse(ctx ctxt.Context, ran *context.AmfRan
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	pDUSessionResourceSetupResponse := successfulOutcome.Value.PDUSessionResourceSetup
 	if pDUSessionResourceSetupResponse == nil {
-		ran.Log.Errorln("PDUSessionResourceSetupResponse is nil")
+		ran.Log.Errorw("PDUSessionResourceSetupResponse is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle PDU Session Resource Setup Response")
+	ran.Log.Infow("PDU session resources set up by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range pDUSessionResourceSetupResponse.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -1864,14 +1872,14 @@ func HandlePDUSessionResourceSetupResponse(ctx ctxt.Context, ran *context.AmfRan
 	if rANUENGAPID != nil {
 		ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		}
 	}
 
 	if aMFUENGAPID != nil {
 		ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 			return
 		}
 	}
@@ -1881,7 +1889,7 @@ func HandlePDUSessionResourceSetupResponse(ctx ctxt.Context, ran *context.AmfRan
 		ranUe.Log.Debugf("AmfUeNgapID[%d] RanUeNgapID[%d]", ranUe.AmfUeNgapId, ranUe.RanUeNgapId)
 		amfUe := ranUe.AmfUe
 		if amfUe == nil {
-			ranUe.Log.Errorln("amfUe is nil")
+			ranUe.Log.Errorw("AmfUe is nil")
 			return
 		}
 
@@ -1899,23 +1907,23 @@ func HandlePDUSessionResourceSetupResponse(ctx ctxt.Context, ran *context.AmfRan
 				response, errResponse, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 					models.N2SMINFOTYPE_PDU_RES_SETUP_RSP, transfer)
 				if err != nil {
-					ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] Error: %+v", err)
+					ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] failed", "error", err)
 				}
 				// RAN initiated QoS Flow Mobility in subclause 5.2.2.3.7
 				if response != nil && response.BinaryDataN2SmInformation != nil {
 					// TODO: n2SmInfo send to RAN
 				} else if response == nil {
 					// TODO: error handling
-					ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] Error: received error response from SMF")
+					ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] Error: received error response from SMF")
 					if errResponse != nil {
 						responseData := errResponse.GetJsonData()
 						n1Msg, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN1SmMessage())
 						if err != nil {
-							ranUe.Log.Errorf("readAll BinaryDataN1SmMessage failed: %v", err)
+							ranUe.Log.Errorw("ReadAll BinaryDataN1SmMessage failed", "error", err)
 						}
 						n2Info, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN2SmInformation())
 						if err != nil {
-							ranUe.Log.Errorf("readAll BinaryDataN2SmInformation failed: %v", err)
+							ranUe.Log.Errorw("ReadAll BinaryDataN2SmInformation failed", "error", err)
 						}
 						BuildAndSendN1N2Msg(ranUe, ran.AnType, n1Msg, n2Info, responseData.GetN2SmInfoType(), pduSessionID)
 					}
@@ -1937,7 +1945,7 @@ func HandlePDUSessionResourceSetupResponse(ctx ctxt.Context, ran *context.AmfRan
 				_, _, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 					models.N2SMINFOTYPE_PDU_RES_SETUP_FAIL, transfer)
 				if err != nil {
-					ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupUnsuccessfulTransfer] Error: %+v", err)
+					ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupUnsuccessfulTransfer] failed", "error", err)
 				}
 
 				// if response != nil && response.BinaryDataN2SmInformation != nil {
@@ -1971,7 +1979,7 @@ func BuildAndSendN1N2Msg(ranUe *context.RanUe, anType models.AccessType, n1Msg, 
 				nasPdu, err = gmm_message.BuildDLNASTransport(
 					amfUe, anType, nasMessage.PayloadContainerTypeN1SMInfo, n1Msg, pduSessionId, nil, nil, 0)
 				if err != nil {
-					ranUe.Log.Warnf("GMM Message build DL NAS Transport filaed: %v", err)
+					ranUe.Log.Warnw("GMM Message build DL NAS Transport filaed", "error", err)
 				}
 			}
 			list := ngapType.PDUSessionResourceToReleaseListRelCmd{}
@@ -1992,21 +2000,21 @@ func HandlePDUSessionResourceModifyResponse(ctx ctxt.Context, ran *context.AmfRa
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	pDUSessionResourceModifyResponse := successfulOutcome.Value.PDUSessionResourceModify
 	if pDUSessionResourceModifyResponse == nil {
-		ran.Log.Errorln("PDUSessionResourceModifyResponse is nil")
+		ran.Log.Errorw("PDUSessionResourceModifyResponse is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle PDU Session Resource Modify Response")
+	ran.Log.Infow("PDU session resources modified by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range pDUSessionResourceModifyResponse.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -2034,14 +2042,14 @@ func HandlePDUSessionResourceModifyResponse(ctx ctxt.Context, ran *context.AmfRa
 	if rANUENGAPID != nil {
 		ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		}
 	}
 
 	if aMFUENGAPID != nil {
 		ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 			return
 		}
 	}
@@ -2051,7 +2059,7 @@ func HandlePDUSessionResourceModifyResponse(ctx ctxt.Context, ran *context.AmfRa
 		ranUe.Log.Debugf("AmfUeNgapID[%d] RanUeNgapID[%d]", ranUe.AmfUeNgapId, ranUe.RanUeNgapId)
 		amfUe := ranUe.AmfUe
 		if amfUe == nil {
-			ranUe.Log.Errorln("amfUe is nil")
+			ranUe.Log.Errorw("AmfUe is nil")
 			return
 		}
 
@@ -2069,7 +2077,7 @@ func HandlePDUSessionResourceModifyResponse(ctx ctxt.Context, ran *context.AmfRa
 				_, _, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 					models.N2SMINFOTYPE_PDU_RES_MOD_RSP, transfer)
 				if err != nil {
-					ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceModifyResponseTransfer] Error: %+v", err)
+					ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceModifyResponseTransfer] failed", "error", err)
 				}
 				// if response != nil && response.BinaryDataN2SmInformation != nil {
 				// TODO: n2SmInfo send to RAN
@@ -2094,7 +2102,7 @@ func HandlePDUSessionResourceModifyResponse(ctx ctxt.Context, ran *context.AmfRa
 				_, _, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 					models.N2SMINFOTYPE_PDU_RES_MOD_FAIL, transfer)
 				if err != nil {
-					ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceModifyUnsuccessfulTransfer] Error: %+v", err)
+					ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceModifyUnsuccessfulTransfer] failed", "error", err)
 				}
 				// if response != nil && response.BinaryDataN2SmInformation != nil {
 				// TODO: n2SmInfo send to RAN
@@ -2124,17 +2132,17 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	PDUSessionResourceNotify := initiatingMessage.Value.PDUSessionResourceNotify
 	if PDUSessionResourceNotify == nil {
-		ran.Log.Errorln("PDUSessionResourceNotify is nil")
+		ran.Log.Errorw("PDUSessionResourceNotify is nil")
 		return
 	}
 
@@ -2150,44 +2158,44 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 			pDUSessionResourceNotifyList = ie.Value.PDUSessionResourceNotifyList
 			ran.Log.Debugln("decode IE pDUSessionResourceNotifyList")
 			if pDUSessionResourceNotifyList == nil {
-				ran.Log.Errorln("pDUSessionResourceNotifyList is nil")
+				ran.Log.Errorw("PDUSessionResourceNotifyList is nil")
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceReleasedListNot: // ignore
 			pDUSessionResourceReleasedListNot = ie.Value.PDUSessionResourceReleasedListNot
 			ran.Log.Debugln("decode IE PDUSessionResourceReleasedListNot")
 			if pDUSessionResourceReleasedListNot == nil {
-				ran.Log.Errorln("PDUSessionResourceReleasedListNot is nil")
+				ran.Log.Errorw("PDUSessionResourceReleasedListNot is nil")
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation: // optional, ignore
 			userLocationInformation = ie.Value.UserLocationInformation
 			ran.Log.Debugln("decode IE userLocationInformation")
 			if userLocationInformation == nil {
-				ran.Log.Warnln("userLocationInformation is nil [optional]")
+				ran.Log.Warnw("UserLocationInformation is nil [optional]")
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from PDUSessionResourceNotify")
+		ran.Log.Errorw("RANUENGAPID IE missing from PDUSessionResourceNotify")
 		return
 	}
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID IE missing from PDUSessionResourceNotify")
+		ran.Log.Errorw("AMFUENGAPID IE missing from PDUSessionResourceNotify")
 		return
 	}
 	if pDUSessionResourceNotifyList == nil {
-		ran.Log.Errorln("PDUSessionResourceNotifyList IE missing from PDUSessionResourceNotify")
+		ran.Log.Errorw("PDUSessionResourceNotifyList IE missing from PDUSessionResourceNotify")
 		return
 	}
 
 	ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Warnf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Warnw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 	}
 
 	ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Warnf("No UE Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+		ran.Log.Warnw("No UE Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		return
 	}
 
@@ -2195,7 +2203,7 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 	ranUe.Log.Debugf("AmfUeNgapID[%d] RanUeNgapID[%d]", ranUe.AmfUeNgapId, ranUe.RanUeNgapId)
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ranUe.Log.Errorln("amfUe is nil")
+		ranUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 
@@ -2216,18 +2224,18 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 		response, errResponse, problemDetail, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 			models.N2SMINFOTYPE_PDU_RES_NTY, transfer)
 		if err != nil {
-			ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceNotifyTransfer] Error: %+v", err)
+			ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceNotifyTransfer] failed", "error", err)
 		}
 
 		if response != nil {
 			responseData := response.GetJsonData()
 			n1Msg, err1 := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN1SmMessage())
 			if err1 != nil {
-				ranUe.Log.Errorf("readAll BinaryDataN1SmMessage failed: %v", err1)
+				ranUe.Log.Errorw("ReadAll BinaryDataN1SmMessage failed", "error", err1)
 			}
 			n2Info, err2 := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 			if err2 != nil {
-				ranUe.Log.Errorf("readAll BinaryDataN2SmInformation failed: %v", err2)
+				ranUe.Log.Errorw("ReadAll BinaryDataN2SmInformation failed", "error", err2)
 			}
 			if n2Info != nil {
 				switch responseData.GetN2SmInfoType() {
@@ -2238,7 +2246,7 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 						pduSessionId := uint8(pduSessionID)
 						nasPdu, err = gmm_message.BuildDLNASTransport(amfUe, ran.AnType, nasMessage.PayloadContainerTypeN1SMInfo, n1Msg, pduSessionId, nil, nil, 0)
 						if err != nil {
-							ranUe.Log.Warnf("GMM Message build DL NAS Transport filaed: %v", err)
+							ranUe.Log.Warnw("GMM Message build DL NAS Transport filaed", "error", err)
 						}
 					}
 					list := ngapType.PDUSessionResourceModifyListModReq{}
@@ -2250,10 +2258,10 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 			errJSON := errResponse.GetJsonData()
 			binaryDataN1SmMessage, err1 := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN1SmMessage())
 			if err1 != nil {
-				ranUe.Log.Errorf("readAll BinaryDataN1SmMessage failed: %v", err1)
+				ranUe.Log.Errorw("ReadAll BinaryDataN1SmMessage failed", "error", err1)
 			}
-			ranUe.Log.Warnf("PDU Session Modification is rejected by SMF[pduSessionId:%d], Error[%s]",
-				pduSessionID, errJSON.Error.GetCause())
+			ranUe.Log.Warnw("The SMF refused the PDU session modification", "pdu_session_id", pduSessionID,
+				"cause", errJSON.Error.GetCause())
 			if binaryDataN1SmMessage != nil {
 				gmm_message.SendDLNASTransport(
 					ranUe, ran.AnType, nasMessage.PayloadContainerTypeN1SMInfo, binaryDataN1SmMessage, pduSessionID, 0, nil, 0)
@@ -2263,7 +2271,7 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 			return
 		} else {
 			// TODO: error handling
-			ranUe.Log.Errorf("Failed to Update smContext[pduSessionID: %d], Error[%v]", pduSessionID, problemDetail)
+			ranUe.Log.Errorw("Failed to Update smContext[pduSessionID], Error", "pdu_session_id", pduSessionID, "problem_detail", tossilog.Text(problemDetail))
 			return
 		}
 	}
@@ -2281,27 +2289,27 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 			response, errResponse, problemDetail, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_PDU_RES_NTY_REL, transfer)
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceNotifyReleasedTransfer] Error: %+v", err)
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceNotifyReleasedTransfer] failed", "error", err)
 			}
 			if response != nil {
 				responseData := response.GetJsonData()
 				n1Msg, err1 := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN1SmMessage())
 				if err1 != nil {
-					ranUe.Log.Errorf("readAll BinaryDataN1SmMessage failed: %v", err1)
+					ranUe.Log.Errorw("ReadAll BinaryDataN1SmMessage failed", "error", err1)
 				}
 				n2Info, err2 := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 				if err2 != nil {
-					ranUe.Log.Errorf("readAll BinaryDataN2SmInformation failed: %v", err2)
+					ranUe.Log.Errorw("ReadAll BinaryDataN2SmInformation failed", "error", err2)
 				}
 				BuildAndSendN1N2Msg(ranUe, ran.AnType, n1Msg, n2Info, responseData.GetN2SmInfoType(), pduSessionID)
 			} else if errResponse != nil {
 				errJSON := errResponse.JsonData
 				binaryDataN1SmMessage, err1 := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN1SmMessage())
 				if err1 != nil {
-					ranUe.Log.Errorf("readAll BinaryDataN1SmMessage failed: %v", err1)
+					ranUe.Log.Errorw("ReadAll BinaryDataN1SmMessage failed", "error", err1)
 				}
-				ranUe.Log.Warnf("PDU Session Release is rejected by SMF[pduSessionId:%d], Error[%s]",
-					pduSessionID, errJSON.Error.Cause)
+				ranUe.Log.Warnw("The SMF refused the PDU session release", "pdu_session_id", pduSessionID,
+					"cause", errJSON.Error.Cause)
 				if binaryDataN1SmMessage != nil {
 					gmm_message.SendDLNASTransport(ranUe, ran.AnType, nasMessage.PayloadContainerTypeN1SMInfo, binaryDataN1SmMessage, pduSessionID, 0, nil, 0)
 				}
@@ -2309,7 +2317,7 @@ func HandlePDUSessionResourceNotify(ctx ctxt.Context, ran *context.AmfRan, messa
 				return
 			} else {
 				// TODO: error handling
-				ranUe.Log.Errorf("Failed to Update smContext[pduSessionID: %d], Error[%v]", pduSessionID, problemDetail)
+				ranUe.Log.Errorw("Failed to Update smContext[pduSessionID], Error", "pdu_session_id", pduSessionID, "problem_detail", tossilog.Text(problemDetail))
 				return
 			}
 		}
@@ -2326,12 +2334,12 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage // reject
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentProtocol,
 			Protocol: &ngapType.CauseProtocol{
@@ -2343,7 +2351,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 	}
 	pDUSessionResourceModifyIndication := initiatingMessage.Value.PDUSessionResourceModifyIndication
 	if pDUSessionResourceModifyIndication == nil {
-		ran.Log.Errorln("PDUSessionResourceModifyIndication is nil")
+		ran.Log.Errorw("PDUSessionResourceModifyIndication is nil")
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentProtocol,
 			Protocol: &ngapType.CauseProtocol{
@@ -2354,7 +2362,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 		return
 	}
 
-	ran.Log.Infoln("handle PDU Session Resource Modify Indication")
+	ran.Log.Infow("PDU session resource change requested by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range pDUSessionResourceModifyIndication.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -2362,7 +2370,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				item := buildCriticalityDiagnosticsIEItem(
 					ngapType.ProtocolIEIDAMFUENGAPID)
 				iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
@@ -2371,7 +2379,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				item := buildCriticalityDiagnosticsIEItem(
 					ngapType.ProtocolIEIDRANUENGAPID)
 				iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
@@ -2380,7 +2388,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 			pduSessionResourceModifyIndicationList = ie.Value.PDUSessionResourceModifyListModInd
 			ran.Log.Debugln("decode IE PDUSessionResourceModifyListModInd")
 			if pduSessionResourceModifyIndicationList == nil {
-				ran.Log.Errorln("PDUSessionResourceModifyListModInd is nil")
+				ran.Log.Errorw("PDUSessionResourceModifyListModInd is nil")
 				item := buildCriticalityDiagnosticsIEItem(
 					ngapType.ProtocolIEIDPDUSessionResourceModifyListModInd)
 				iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
@@ -2389,7 +2397,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 	}
 
 	if len(iesCriticalityDiagnostics.List) > 0 {
-		ran.Log.Errorln("Has missing reject IE(s)")
+		ran.Log.Errorw("Has missing reject IE(s)")
 
 		procedureCode := ngapType.ProcedureCodePDUSessionResourceModifyIndication
 		triggeringMessage := ngapType.TriggeringMessagePresentInitiatingMessage
@@ -2400,17 +2408,17 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 		return
 	}
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is missing")
+		ran.Log.Errorw("RanUeNgapID is missing")
 		return
 	}
 	if pduSessionResourceModifyIndicationList == nil {
-		ran.Log.Errorln("PDUSessionResourceModifyListModInd is missing")
+		ran.Log.Errorw("PDUSessionResourceModifyListModInd is missing")
 		return
 	}
 
 	ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -2425,7 +2433,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ran.Log.Errorln("AmfUe is nil")
+		ran.Log.Errorw("AmfUe is nil")
 		return
 	}
 
@@ -2444,13 +2452,13 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 		response, errResponse, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 			models.N2SMINFOTYPE_PDU_RES_MOD_IND, transfer)
 		if err != nil {
-			ran.Log.Errorf("SendUpdateSmContextN2Info Error: %s", err.Error())
+			ran.Log.Errorw("SendUpdateSmContextN2Info failed", "error", err)
 		}
 
 		if response != nil && response.BinaryDataN2SmInformation != nil {
 			binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 			if err != nil {
-				ranUe.Log.Errorf("readAll BinaryDataN2SmInformation failed: %v", err)
+				ranUe.Log.Errorw("ReadAll BinaryDataN2SmInformation failed", "error", err)
 			}
 			ngap_message.AppendPDUSessionResourceModifyListModCfm(&pduSessionResourceModifyListModCfm, int64(pduSessionID),
 				binaryDataN2SmInformation)
@@ -2458,7 +2466,7 @@ func HandlePDUSessionResourceModifyIndication(ctx ctxt.Context, ran *context.Amf
 		if errResponse != nil && errResponse.BinaryDataN2SmInformation != nil {
 			binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN2SmInformation())
 			if err != nil {
-				ranUe.Log.Errorf("readAll BinaryDataN2SmInformation failed: %v", err)
+				ranUe.Log.Errorw("ReadAll BinaryDataN2SmInformation failed", "error", err)
 			}
 			ngap_message.AppendPDUSessionResourceFailedToModifyListModCfm(&pduSessionResourceFailedToModifyListModCfm,
 				int64(pduSessionID), binaryDataN2SmInformation)
@@ -2477,21 +2485,21 @@ func HandleInitialContextSetupResponse(ctx ctxt.Context, ran *context.AmfRan, me
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	initialContextSetupResponse := successfulOutcome.Value.InitialContextSetup
 	if initialContextSetupResponse == nil {
-		ran.Log.Errorln("InitialContextSetupResponse is nil")
+		ran.Log.Errorw("InitialContextSetupResponse is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Initial Context Setup Response")
+	ran.Log.Infow("UE context set up at the gNB (Initial Context Setup)", "gnb_name", ran.Name)
 
 	for _, ie := range initialContextSetupResponse.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -2499,48 +2507,48 @@ func HandleInitialContextSetupResponse(ctx ctxt.Context, ran *context.AmfRan, me
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Warnln("AmfUeNgapID is nil")
+				ran.Log.Warnw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Warnln("RanUeNgapID is nil")
+				ran.Log.Warnw("Empty IE in the message: RAN UE NGAP ID", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceSetupListCxtRes:
 			pDUSessionResourceSetupResponseList = ie.Value.PDUSessionResourceSetupListCxtRes
 			ran.Log.Debugln("decode IE PDUSessionResourceSetupResponseList")
 			if pDUSessionResourceSetupResponseList == nil {
-				ran.Log.Warnln("PDUSessionResourceSetupResponseList is nil")
+				ran.Log.Warnw("Empty IE in the message: PDU session resource setup response list", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceFailedToSetupListCxtRes:
 			pDUSessionResourceFailedToSetupList = ie.Value.PDUSessionResourceFailedToSetupListCxtRes
 			ran.Log.Debugln("decode IE PDUSessionResourceFailedToSetupList")
 			if pDUSessionResourceFailedToSetupList == nil {
-				ran.Log.Warnln("PDUSessionResourceFailedToSetupList is nil")
+				ran.Log.Warnw("Empty IE in the message: PDU session resources failed to set up", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDCriticalityDiagnostics:
 			criticalityDiagnostics = ie.Value.CriticalityDiagnostics
 			ran.Log.Debugln("decode IE Criticality Diagnostics")
 			if criticalityDiagnostics == nil {
-				ran.Log.Warnln("Criticality Diagnostics is nil")
+				ran.Log.Warnw("Criticality Diagnostics is nil")
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from InitialContextSetupResponse")
+		ran.Log.Errorw("RANUENGAPID IE missing from InitialContextSetupResponse")
 		return
 	}
 
 	ranUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ran.Log.Errorln("amfUe is nil")
+		ran.Log.Errorw("AmfUe is nil")
 		return
 	}
 
@@ -2561,23 +2569,23 @@ func HandleInitialContextSetupResponse(ctx ctxt.Context, ran *context.AmfRan, me
 			response, errResponse, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_PDU_RES_SETUP_RSP, transfer)
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] Error: %+v", err)
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] failed", "error", err)
 			}
 			// RAN initiated QoS Flow Mobility in subclause 5.2.2.3.7
 			if response != nil && response.BinaryDataN2SmInformation != nil {
 				// TODO: n2SmInfo send to RAN
 			} else if response == nil {
 				// error handling
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] Error: received error response from SMF")
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupResponseTransfer] Error: received error response from SMF")
 				if errResponse != nil {
 					responseData := errResponse.GetJsonData()
 					n1Msg, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN1SmMessage())
 					if err != nil {
-						ranUe.Log.Errorf("readAll BinaryDataN1SmMessage failed: %v", err)
+						ranUe.Log.Errorw("ReadAll BinaryDataN1SmMessage failed", "error", err)
 					}
 					n2Info, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN2SmInformation())
 					if err != nil {
-						ranUe.Log.Errorf("readAll BinaryDataN2SmInformation failed: %v", err)
+						ranUe.Log.Errorw("ReadAll BinaryDataN2SmInformation failed", "error", err)
 					}
 					BuildAndSendN1N2Msg(ranUe, ran.AnType, n1Msg, n2Info, responseData.GetN2SmInfoType(), pduSessionID)
 				}
@@ -2600,7 +2608,7 @@ func HandleInitialContextSetupResponse(ctx ctxt.Context, ran *context.AmfRan, me
 			_, _, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_PDU_RES_SETUP_FAIL, transfer)
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupUnsuccessfulTransfer] Error: %+v", err)
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupUnsuccessfulTransfer] failed", "error", err)
 			}
 
 			// if response != nil && response.BinaryDataN2SmInformation != nil {
@@ -2631,21 +2639,21 @@ func HandleInitialContextSetupFailure(ctx ctxt.Context, ran *context.AmfRan, mes
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	unsuccessfulOutcome := message.UnsuccessfulOutcome
 	if unsuccessfulOutcome == nil {
-		ran.Log.Errorln("UnsuccessfulOutcome is nil")
+		ran.Log.Errorw("UnsuccessfulOutcome is nil")
 		return
 	}
 	initialContextSetupFailure := unsuccessfulOutcome.Value.InitialContextSetup
 	if initialContextSetupFailure == nil {
-		ran.Log.Errorln("InitialContextSetupFailure is nil")
+		ran.Log.Errorw("InitialContextSetupFailure is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Initial Context Setup Failure")
+	ran.Log.Infow("UE context setup failed at the gNB (Initial Context Setup)", "gnb_name", ran.Name)
 
 	for _, ie := range initialContextSetupFailure.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -2653,31 +2661,31 @@ func HandleInitialContextSetupFailure(ctx ctxt.Context, ran *context.AmfRan, mes
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Warnln("AmfUeNgapID is nil")
+				ran.Log.Warnw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Warnln("RanUeNgapID is nil")
+				ran.Log.Warnw("Empty IE in the message: RAN UE NGAP ID", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceFailedToSetupListCxtFail:
 			pDUSessionResourceFailedToSetupList = ie.Value.PDUSessionResourceFailedToSetupListCxtFail
 			ran.Log.Debugln("decode IE PDUSessionResourceFailedToSetupList")
 			if pDUSessionResourceFailedToSetupList == nil {
-				ran.Log.Warnln("PDUSessionResourceFailedToSetupList is nil")
+				ran.Log.Warnw("Empty IE in the message: PDU session resources failed to set up", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDCause:
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Warnln("Cause is nil")
+				ran.Log.Warnw("Cause is nil")
 			}
 		case ngapType.ProtocolIEIDCriticalityDiagnostics:
 			criticalityDiagnostics = ie.Value.CriticalityDiagnostics
 			ran.Log.Debugln("decode IE Criticality Diagnostics")
 			if criticalityDiagnostics == nil {
-				ran.Log.Warnln("CriticalityDiagnostics is nil")
+				ran.Log.Warnw("CriticalityDiagnostics is nil")
 			}
 		}
 	}
@@ -2689,18 +2697,18 @@ func HandleInitialContextSetupFailure(ctx ctxt.Context, ran *context.AmfRan, mes
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from InitialContextSetupFailure")
+		ran.Log.Errorw("RANUENGAPID IE missing from InitialContextSetupFailure")
 		return
 	}
 
 	ranUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ran.Log.Errorln("amfUe is nil")
+		ran.Log.Errorw("AmfUe is nil")
 		return
 	}
 
@@ -2709,6 +2717,7 @@ func HandleInitialContextSetupFailure(ctx ctxt.Context, ran *context.AmfRan, mes
 		amfUe.T3550 = nil
 		amfUe.State[ran.AnType].Set(context.Deregistered)
 		amfUe.ClearRegistrationRequestData(ran.AnType)
+		context.ReportUeEvent(amfUe, models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT)
 	}
 	if pDUSessionResourceFailedToSetupList != nil {
 		ranUe.Log.Debugln("Send PDUSessionResourceSetupUnsuccessfulTransfer to SMF")
@@ -2727,7 +2736,7 @@ func HandleInitialContextSetupFailure(ctx ctxt.Context, ran *context.AmfRan, mes
 			_, _, _, err := consumer.SendUpdateSmContextN2Info(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_PDU_RES_SETUP_FAIL, transfer)
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextN2Info[PDUSessionResourceSetupUnsuccessfulTransfer] Error: %+v", err)
+				ranUe.Log.Errorw("SendUpdateSmContextN2Info[PDUSessionResourceSetupUnsuccessfulTransfer] failed", "error", err)
 			}
 
 			// if response != nil && response.BinaryDataN2SmInformation != nil {
@@ -2746,21 +2755,21 @@ func HandleUEContextReleaseRequest(ctx ctxt.Context, ran *context.AmfRan, messag
 	var cause *ngapType.Cause
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	uEContextReleaseRequest := initiatingMessage.Value.UEContextReleaseRequest
 	if uEContextReleaseRequest == nil {
-		ran.Log.Errorln("UEContextReleaseRequest is nil")
+		ran.Log.Errorw("UEContextReleaseRequest is nil")
 		return
 	}
 
-	ran.Log.Infoln("UE Context Release Request")
+	ran.Log.Infow("UE context release requested by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range uEContextReleaseRequest.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -2768,14 +2777,14 @@ func HandleUEContextReleaseRequest(ctx ctxt.Context, ran *context.AmfRan, messag
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceListCxtRelReq:
@@ -2785,7 +2794,7 @@ func HandleUEContextReleaseRequest(ctx ctxt.Context, ran *context.AmfRan, messag
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Warnln("Cause is nil")
+				ran.Log.Warnw("Cause is nil")
 			}
 		}
 	}
@@ -2797,13 +2806,13 @@ func HandleUEContextReleaseRequest(ctx ctxt.Context, ran *context.AmfRan, messag
 	if ranUe == nil {
 		switch {
 		case aMFUENGAPID != nil && rANUENGAPID != nil:
-			ran.Log.Errorf("No RanUe Context[AmfUeNgapID: %d, RanUeNgapID: %d]", aMFUENGAPID.Value, rANUENGAPID.Value)
+			ran.Log.Errorw("No RanUe Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value, "ran_ue_ngap_id", rANUENGAPID.Value)
 		case aMFUENGAPID != nil:
-			ran.Log.Errorf("No RanUe Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+			ran.Log.Errorw("No RanUe Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		case rANUENGAPID != nil:
-			ran.Log.Errorf("No RanUe Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+			ran.Log.Errorw("No RanUe Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		default:
-			ran.Log.Errorln("No RanUe Context for UEContextReleaseRequest")
+			ran.Log.Errorw("No RanUe Context for UEContextReleaseRequest")
 		}
 		cause = &ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
@@ -2830,7 +2839,7 @@ func HandleUEContextReleaseRequest(ctx ctxt.Context, ran *context.AmfRan, messag
 			NgapCause: models.NewNgApCause(int32(causeGroup), int32(causeValue)),
 		}
 		if amfUe.State[ran.AnType].Is(context.Registered) {
-			ranUe.Log.Infoln("Ue Context in GMM-Registered")
+			ranUe.Log.Infow("The UE stays registered: only its N2 connection is released")
 			if pDUSessionResourceList != nil {
 				for _, pduSessionReourceItem := range pDUSessionResourceList.List {
 					pduSessionID := int32(pduSessionReourceItem.PDUSessionID.Value)
@@ -2841,37 +2850,37 @@ func HandleUEContextReleaseRequest(ctx ctxt.Context, ran *context.AmfRan, messag
 					}
 					response, _, _, err := consumer.SendUpdateSmContextDeactivateUpCnxState(ctx, amfUe, smContext, causeAll)
 					if err != nil {
-						ranUe.Log.Errorf("Send Update SmContextDeactivate UpCnxState Error[%s]", err.Error())
+						ranUe.Log.Errorw("Send Update SmContextDeactivate UpCnxState failed", "error", err)
 					} else if response == nil {
-						ranUe.Log.Errorln("Send Update SmContextDeactivate UpCnxState Error")
+						ranUe.Log.Errorw("Send Update SmContextDeactivate UpCnxState Error")
 					}
 				}
 			} else {
-				ranUe.Log.Infoln("Pdu Session IDs not received from gNB, Releasing the UE Context with SMF using local context")
+				ranUe.Log.Infow("Pdu Session IDs not received from gNB, Releasing the UE Context with SMF using local context")
 				amfUe.SmContextList.Range(func(key, value interface{}) bool {
 					smContext := value.(*context.SmContext)
 					if !smContext.IsPduSessionActive() {
-						ranUe.Log.Infoln("Pdu Session is inactive so not sending deactivate to SMF")
+						ranUe.Log.Infow("Pdu Session is inactive so not sending deactivate to SMF")
 						return false
 					}
 					response, _, _, err := consumer.SendUpdateSmContextDeactivateUpCnxState(ctx, amfUe, smContext, causeAll)
 					if err != nil {
-						ranUe.Log.Errorf("Send Update SmContextDeactivate UpCnxState Error[%s]", err.Error())
+						ranUe.Log.Errorw("Send Update SmContextDeactivate UpCnxState failed", "error", err)
 					} else if response == nil {
-						ranUe.Log.Errorln("Send Update SmContextDeactivate UpCnxState Error")
+						ranUe.Log.Errorw("Send Update SmContextDeactivate UpCnxState Error")
 					}
 					return true
 				})
 			}
 		} else {
-			ranUe.Log.Infoln("Ue Context in Non GMM-Registered")
+			ranUe.Log.Infow("The UE is not registered: its context is released")
 			amfUe.SmContextList.Range(func(key, value interface{}) bool {
 				smContext := value.(*context.SmContext)
 				detail, err := consumer.SendReleaseSmContextRequest(amfUe, smContext, &causeAll, "", nil)
 				if err != nil {
-					ranUe.Log.Errorf("Send ReleaseSmContextRequest Error[%s]", err.Error())
+					ranUe.Log.Errorw("Send ReleaseSmContextRequest failed", "error", err)
 				} else if detail != nil {
-					ranUe.Log.Errorf("Send ReleaseSmContextRequeste Error[%s]", detail.Cause)
+					ranUe.Log.Errorw("Send ReleaseSmContextRequeste Error", "cause", detail.Cause)
 				}
 				return true
 			})
@@ -2892,21 +2901,21 @@ func HandleUEContextModificationResponse(ran *context.AmfRan, message *ngapType.
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	uEContextModificationResponse := successfulOutcome.Value.UEContextModification
 	if uEContextModificationResponse == nil {
-		ran.Log.Errorln("UEContextModificationResponse is nil")
+		ran.Log.Errorw("UEContextModificationResponse is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle UE Context Modification Response")
+	ran.Log.Infow("UE context modified at the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range uEContextModificationResponse.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -2914,13 +2923,13 @@ func HandleUEContextModificationResponse(ran *context.AmfRan, message *ngapType.
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Warnln("AmfUeNgapID is nil")
+				ran.Log.Warnw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID: // ignore
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Warnln("RanUeNgapID is nil")
+				ran.Log.Warnw("Empty IE in the message: RAN UE NGAP ID", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDRRCState: // optional, ignore
 			rRCState = ie.Value.RRCState
@@ -2937,14 +2946,14 @@ func HandleUEContextModificationResponse(ran *context.AmfRan, message *ngapType.
 	if rANUENGAPID != nil {
 		ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		}
 	}
 
 	if aMFUENGAPID != nil {
 		ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 			return
 		}
 	}
@@ -2981,21 +2990,21 @@ func HandleUEContextModificationFailure(ran *context.AmfRan, message *ngapType.N
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	unsuccessfulOutcome := message.UnsuccessfulOutcome
 	if unsuccessfulOutcome == nil {
-		ran.Log.Errorln("UnsuccessfulOutcome is nil")
+		ran.Log.Errorw("UnsuccessfulOutcome is nil")
 		return
 	}
 	uEContextModificationFailure := unsuccessfulOutcome.Value.UEContextModification
 	if uEContextModificationFailure == nil {
-		ran.Log.Errorln("UEContextModificationFailure is nil")
+		ran.Log.Errorw("UEContextModificationFailure is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle UE Context Modification Failure")
+	ran.Log.Infow("UE context modification failed at the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range uEContextModificationFailure.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -3003,19 +3012,19 @@ func HandleUEContextModificationFailure(ran *context.AmfRan, message *ngapType.N
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Warnln("AmfUeNgapID is nil")
+				ran.Log.Warnw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID: // ignore
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Warnln("RanUeNgapID is nil")
+				ran.Log.Warnw("Empty IE in the message: RAN UE NGAP ID", "gnb_name", ran.Name)
 			}
 		case ngapType.ProtocolIEIDCause: // ignore
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Warnln("Cause is nil")
+				ran.Log.Warnw("Cause is nil")
 			}
 		case ngapType.ProtocolIEIDCriticalityDiagnostics: // optional, ignore
 			criticalityDiagnostics = ie.Value.CriticalityDiagnostics
@@ -3026,14 +3035,14 @@ func HandleUEContextModificationFailure(ran *context.AmfRan, message *ngapType.N
 	if rANUENGAPID != nil {
 		ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		}
 	}
 
 	if aMFUENGAPID != nil {
 		ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Warnf("No UE Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+			ran.Log.Warnw("No UE Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		}
 	}
 
@@ -3058,22 +3067,22 @@ func HandleRRCInactiveTransitionReport(ran *context.AmfRan, message *ngapType.NG
 	var userLocationInformation *ngapType.UserLocationInformation
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 
 	rRCInactiveTransitionReport := initiatingMessage.Value.RRCInactiveTransitionReport
 	if rRCInactiveTransitionReport == nil {
-		ran.Log.Errorln("RRCInactiveTransitionReport is nil")
+		ran.Log.Errorw("RRCInactiveTransitionReport is nil")
 		return
 	}
-	ran.Log.Infoln("handle RRC Inactive Transition Report")
+	ran.Log.Infow("RRC inactive transition reported by the gNB", "gnb_name", ran.Name)
 
 	for i := 0; i < len(rRCInactiveTransitionReport.ProtocolIEs.List); i++ {
 		ie := rRCInactiveTransitionReport.ProtocolIEs.List[i]
@@ -3082,41 +3091,41 @@ func HandleRRCInactiveTransitionReport(ran *context.AmfRan, message *ngapType.NG
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID: // reject
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRRCState: // ignore
 			rRCState = ie.Value.RRCState
 			ran.Log.Debugln("decode IE RRCState")
 			if rRCState == nil {
-				ran.Log.Errorln("RRCState is nil")
+				ran.Log.Errorw("RRCState is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation: // ignore
 			userLocationInformation = ie.Value.UserLocationInformation
 			ran.Log.Debugln("decode IE UserLocationInformation")
 			if userLocationInformation == nil {
-				ran.Log.Errorln("UserLocationInformation is nil")
+				ran.Log.Errorw("UserLocationInformation is nil")
 				return
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is nil")
+		ran.Log.Errorw("RanUeNgapID is nil")
 		return
 	}
 
 	ranUe := ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Warnf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Warnw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 	} else {
 		ran.Log.Debugf("RANUENGAPID[%d] AMFUENGAPID[%d]", ranUe.RanUeNgapId, ranUe.AmfUeNgapId)
 
@@ -3138,22 +3147,22 @@ func HandleHandoverNotify(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 	var userLocationInformation *ngapType.UserLocationInformation
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	HandoverNotify := initiatingMessage.Value.HandoverNotification
 	if HandoverNotify == nil {
-		ran.Log.Errorln("HandoverNotify is nil")
+		ran.Log.Errorw("HandoverNotify is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Handover notification")
+	ran.Log.Infow("Handover completed at the target gNB", "gnb_name", ran.Name)
 
 	for i := 0; i < len(HandoverNotify.ProtocolIEs.List); i++ {
 		ie := HandoverNotify.ProtocolIEs.List[i]
@@ -3162,38 +3171,38 @@ func HandleHandoverNotify(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AMFUENGAPID is nil")
+				ran.Log.Errorw("AMFUENGAPID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RANUENGAPID is nil")
+				ran.Log.Errorw("RANUENGAPID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation:
 			userLocationInformation = ie.Value.UserLocationInformation
 			ran.Log.Debugln("decode IE userLocationInformation")
 			if userLocationInformation == nil {
-				ran.Log.Errorln("userLocationInformation is nil")
+				ran.Log.Errorw("UserLocationInformation is nil")
 				return
 			}
 		}
 	}
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID is missing")
+		ran.Log.Errorw("AMFUENGAPID is missing")
 		return
 	}
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID is missing")
+		ran.Log.Errorw("RANUENGAPID is missing")
 		return
 	}
 
 	targetUe := ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 
 	if targetUe == nil {
-		ran.Log.Errorf("No RanUe Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+		ran.Log.Errorw("No RanUe Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -3209,16 +3218,16 @@ func HandleHandoverNotify(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 	}
 	amfUe := targetUe.AmfUe
 	if amfUe == nil {
-		ran.Log.Errorln("AmfUe is nil")
+		ran.Log.Errorw("AmfUe is nil")
 		return
 	}
 	sourceUe := targetUe.SourceUe
 	if sourceUe == nil {
 		// TODO: Send to S-AMF
 		// Desciibed in (23.502 4.9.1.3.3) [conditional] 6a.Namf_Communication_N2InfoNotify.
-		ran.Log.Errorln("N2 Handover between AMF has not been implemented yet")
+		ran.Log.Errorw("N2 Handover between AMF has not been implemented yet")
 	} else {
-		ran.Log.Infoln("handle Handover notification Finshed")
+		ran.Log.Infow("Handover notification handled", "gnb_name", ran.Name)
 		for _, pduSessionid := range targetUe.SuccessPduSessionId {
 			smContext, ok := amfUe.SmContextFindByPDUSessionID(pduSessionid)
 			if !ok {
@@ -3227,7 +3236,7 @@ func HandleHandoverNotify(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 			}
 			_, _, _, err := consumer.SendUpdateSmContextN2HandoverComplete(ctx, amfUe, smContext, "", nil)
 			if err != nil {
-				ran.Log.Errorf("Send UpdateSmContextN2HandoverComplete Error[%s]", err.Error())
+				ran.Log.Errorw("Send UpdateSmContextN2HandoverComplete failed", "error", err)
 			}
 		}
 		amfUe.AttachRanUe(targetUe)
@@ -3251,21 +3260,21 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	pathSwitchRequest := initiatingMessage.Value.PathSwitchRequest
 	if pathSwitchRequest == nil {
-		ran.Log.Errorln("PathSwitchRequest is nil")
+		ran.Log.Errorw("PathSwitchRequest is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Path Switch Request")
+	ran.Log.Infow("Path switch requested by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range pathSwitchRequest.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -3273,14 +3282,14 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDSourceAMFUENGAPID: // reject
 			sourceAMFUENGAPID = ie.Value.SourceAMFUENGAPID
 			ran.Log.Debugln("decode IE SourceAmfUeNgapID")
 			if sourceAMFUENGAPID == nil {
-				ran.Log.Errorln("SourceAmfUeNgapID is nil")
+				ran.Log.Errorw("SourceAmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation: // ignore
@@ -3292,7 +3301,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 			pduSessionResourceToBeSwitchedInDLList = ie.Value.PDUSessionResourceToBeSwitchedDLList
 			ran.Log.Debugln("decode IE PDUSessionResourceToBeSwitchedDLList")
 			if pduSessionResourceToBeSwitchedInDLList == nil {
-				ran.Log.Errorln("PDUSessionResourceToBeSwitchedDLList is nil")
+				ran.Log.Errorw("PDUSessionResourceToBeSwitchedDLList is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDPDUSessionResourceFailedToSetupListPSReq: // ignore
@@ -3302,12 +3311,12 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 	}
 
 	if sourceAMFUENGAPID == nil {
-		ran.Log.Errorln("SourceAmfUeNgapID is nil")
+		ran.Log.Errorw("SourceAmfUeNgapID is nil")
 		return
 	}
 	ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(sourceAMFUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("Cannot find UE from sourceAMfUeNgapID[%d]", sourceAMFUENGAPID.Value)
+		ran.Log.Errorw("Cannot find UE", "source_a_mf_ue_ngap_id", sourceAMFUENGAPID.Value)
 		ngap_message.SendPathSwitchRequestFailure(ran, sourceAMFUENGAPID.Value, rANUENGAPID.Value, nil, nil)
 		return
 	}
@@ -3317,7 +3326,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ranUe.Log.Errorln("AmfUe is nil")
+		ranUe.Log.Errorw("AmfUe is nil")
 		ngap_message.SendPathSwitchRequestFailure(ran, sourceAMFUENGAPID.Value, rANUENGAPID.Value, nil, nil)
 		return
 	}
@@ -3326,7 +3335,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 		// Update NH
 		amfUe.UpdateNH()
 	} else {
-		ranUe.Log.Errorf("No Security Context : SUPI[%s]", amfUe.GetSupi())
+		ranUe.Log.Errorw("No Security Context", "supi", amfUe.GetSupi())
 		ngap_message.SendPathSwitchRequestFailure(ran, sourceAMFUENGAPID.Value, rANUENGAPID.Value, nil, nil)
 		return
 	}
@@ -3338,7 +3347,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 		// return fewer bytes. Guard against that to avoid an index panic.
 		if len(uESecurityCapabilities.NRencryptionAlgorithms.Value.Bytes) < 2 ||
 			len(uESecurityCapabilities.NRintegrityProtectionAlgorithms.Value.Bytes) < 2 {
-			ran.Log.Warnln("UESecurityCapabilities bit string too short in PathSwitchRequest; ignoring IE per TS 38.413 PathSwitchRequestIEs criticality IGNORE")
+			ran.Log.Warnw("UESecurityCapabilities bit string too short in PathSwitchRequest; ignoring IE per TS 38.413 PathSwitchRequestIEs criticality IGNORE")
 		} else {
 			amfUe.UESecurityCapability.SetEA1_128_5G((uESecurityCapabilities.NRencryptionAlgorithms.Value.Bytes[0] & 0x80) >> 7)
 			amfUe.UESecurityCapability.SetEA2_128_5G((uESecurityCapabilities.NRencryptionAlgorithms.Value.Bytes[0] & 0x40) >> 6)
@@ -3372,14 +3381,14 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 			response, errResponse, _, err := consumer.SendUpdateSmContextXnHandover(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_PATH_SWITCH_REQ, transfer)
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextXnHandover[PathSwitchRequestTransfer] Error:%s", err.Error())
+				ranUe.Log.Errorw("SendUpdateSmContextXnHandover[PathSwitchRequestTransfer] failed", "error", err)
 			}
 			if response != nil && response.GetBinaryDataN2SmInformation() != nil {
 				pduSessionResourceSwitchedItem := ngapType.PDUSessionResourceSwitchedItem{}
 				pduSessionResourceSwitchedItem.PDUSessionID.Value = int64(pduSessionID)
 				binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 				if err != nil {
-					ranUe.Log.Errorf("readAll from response.BinaryDataN2SmInformation error: %v", err)
+					ranUe.Log.Errorw("ReadAll from response.BinaryDataN2SmInformation failed", "error", err)
 				}
 				pduSessionResourceSwitchedItem.PathSwitchRequestAcknowledgeTransfer = binaryDataN2SmInformation
 				pduSessionResourceSwitchedList.List = append(pduSessionResourceSwitchedList.List, pduSessionResourceSwitchedItem)
@@ -3389,7 +3398,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 				pduSessionResourceReleasedItem.PDUSessionID.Value = int64(pduSessionID)
 				binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN2SmInformation())
 				if err != nil {
-					ranUe.Log.Errorf("readAll from errResponse.BinaryDataN2SmInformation error: %v", err)
+					ranUe.Log.Errorw("ReadAll from errResponse.BinaryDataN2SmInformation failed", "error", err)
 				}
 				pduSessionResourceReleasedItem.PathSwitchRequestUnsuccessfulTransfer = binaryDataN2SmInformation
 				pduSessionResourceReleasedListPSFail.List = append(pduSessionResourceReleasedListPSFail.List,
@@ -3410,14 +3419,14 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 			response, errResponse, _, err := consumer.SendUpdateSmContextXnHandoverFailed(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_PATH_SWITCH_SETUP_FAIL, transfer)
 			if err != nil {
-				ranUe.Log.Errorf("SendUpdateSmContextXnHandoverFailed[PathSwitchRequestSetupFailedTransfer] Error: %+v", err)
+				ranUe.Log.Errorw("SendUpdateSmContextXnHandoverFailed[PathSwitchRequestSetupFailedTransfer] failed", "error", err)
 			}
 			if response != nil && response.GetBinaryDataN2SmInformation() != nil {
 				pduSessionResourceReleasedItem := ngapType.PDUSessionResourceReleasedItemPSAck{}
 				pduSessionResourceReleasedItem.PDUSessionID.Value = int64(pduSessionID)
 				binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 				if err != nil {
-					ranUe.Log.Errorf("readAll from response.BinaryDataN2SmInformation error: %v", err)
+					ranUe.Log.Errorw("ReadAll from response.BinaryDataN2SmInformation failed", "error", err)
 				}
 				pduSessionResourceReleasedItem.PathSwitchRequestUnsuccessfulTransfer = binaryDataN2SmInformation
 				pduSessionResourceReleasedListPSAck.List = append(pduSessionResourceReleasedListPSAck.List,
@@ -3428,7 +3437,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 				pduSessionResourceReleasedItem.PDUSessionID.Value = int64(pduSessionID)
 				binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN2SmInformation())
 				if err != nil {
-					ranUe.Log.Errorf("readAll from errResponse.BinaryDataN2SmInformation error: %v", err)
+					ranUe.Log.Errorw("ReadAll from errResponse.BinaryDataN2SmInformation failed", "error", err)
 				}
 				pduSessionResourceReleasedItem.PathSwitchRequestUnsuccessfulTransfer = binaryDataN2SmInformation
 				pduSessionResourceReleasedListPSFail.List = append(pduSessionResourceReleasedListPSFail.List,
@@ -3443,7 +3452,7 @@ func HandlePathSwitchRequest(ctx ctxt.Context, ran *context.AmfRan, message *nga
 		// TODO: set newSecurityContextIndicator to true if there is a new security context
 		err := ranUe.SwitchToRan(ran, rANUENGAPID.Value)
 		if err != nil {
-			ranUe.Log.Errorln(err.Error())
+			ranUe.Log.Errorw("Path switch request failed", "error", err)
 			return
 		}
 		context.StoreContextInDB(amfUe)
@@ -3468,21 +3477,21 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 	var iesCriticalityDiagnostics ngapType.CriticalityDiagnosticsIEList
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	handoverRequestAcknowledge := successfulOutcome.Value.HandoverResourceAllocation // reject
 	if handoverRequestAcknowledge == nil {
-		ran.Log.Errorln("HandoverRequestAcknowledge is nil")
+		ran.Log.Errorw("HandoverRequestAcknowledge is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Handover Request Acknowledge")
+	ran.Log.Infow("Handover accepted by the target gNB", "gnb_name", ran.Name)
 
 	for _, ie := range handoverRequestAcknowledge.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -3507,13 +3516,13 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 		}
 	}
 	if targetToSourceTransparentContainer == nil {
-		ran.Log.Errorln("TargetToSourceTransparentContainer is nil")
+		ran.Log.Errorw("TargetToSourceTransparentContainer is nil")
 		item := buildCriticalityDiagnosticsIEItem(
 			ngapType.ProtocolIEIDTargetToSourceTransparentContainer)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 	if len(iesCriticalityDiagnostics.List) > 0 {
-		ran.Log.Errorln("Has missing reject IE(s)")
+		ran.Log.Errorw("Has missing reject IE(s)")
 
 		procedureCode := ngapType.ProcedureCodeHandoverResourceAllocation
 		triggeringMessage := ngapType.TriggeringMessagePresentSuccessfulOutcome
@@ -3529,12 +3538,12 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 	}
 
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID is missing")
+		ran.Log.Errorw("AMFUENGAPID is missing")
 		return
 	}
 	targetUe := context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 	if targetUe == nil {
-		ran.Log.Errorf("No UE Context[AMFUENGAPID: %d]", aMFUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[AMFUENGAPID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		return
 	}
 
@@ -3547,7 +3556,7 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 
 	amfUe := targetUe.AmfUe
 	if amfUe == nil {
-		targetUe.Log.Errorln("amfUe is nil")
+		targetUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 
@@ -3569,17 +3578,17 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 			response, errResponse, problemDetails, err := consumer.SendUpdateSmContextN2HandoverPrepared(ctx, amfUe,
 				smContext, models.N2SMINFOTYPE_HANDOVER_REQ_ACK, transfer)
 			if err != nil {
-				targetUe.Log.Errorf("send HandoverRequestAcknowledgeTransfer error: %v", err)
+				targetUe.Log.Errorw("Send HandoverRequestAcknowledgeTransfer failed", "error", err)
 			}
 			if problemDetails != nil {
-				targetUe.Log.Warnf("ProblemDetails[status: %d, Cause: %s]", problemDetails.GetStatus(), problemDetails.GetCause())
+				targetUe.Log.Warnw("ProblemDetails[status]", "status", problemDetails.GetStatus(), "cause", problemDetails.GetCause())
 			}
 			if response != nil && response.GetBinaryDataN2SmInformation() != nil {
 				handoverItem := ngapType.PDUSessionResourceHandoverItem{}
 				handoverItem.PDUSessionID = item.PDUSessionID
 				binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 				if err != nil {
-					targetUe.Log.Errorf("readAll from response.BinaryDataN2SmInformation error: %v", err)
+					targetUe.Log.Errorw("ReadAll from response.BinaryDataN2SmInformation failed", "error", err)
 				}
 				handoverItem.HandoverCommandTransfer = binaryDataN2SmInformation
 				pduSessionResourceHandoverList.List = append(pduSessionResourceHandoverList.List, handoverItem)
@@ -3590,7 +3599,7 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 				releaseItem.PDUSessionID = item.PDUSessionID
 				binaryDataN2SmInformation, err := util.ReadAndCleanupBinaryTempFile(errResponse.GetBinaryDataN2SmInformation())
 				if err != nil {
-					targetUe.Log.Errorf("readAll from errResponse.BinaryDataN2SmInformation error: %v", err)
+					targetUe.Log.Errorw("ReadAll from errResponse.BinaryDataN2SmInformation failed", "error", err)
 				}
 				releaseItem.HandoverPreparationUnsuccessfulTransfer = binaryDataN2SmInformation
 				pduSessionResourceToReleaseList.List = append(pduSessionResourceToReleaseList.List, releaseItem)
@@ -3612,10 +3621,10 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 			_, _, problemDetails, err := consumer.SendUpdateSmContextN2HandoverPrepared(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_HANDOVER_RES_ALLOC_FAIL, transfer)
 			if err != nil {
-				targetUe.Log.Errorf("Send HandoverResourceAllocationUnsuccessfulTransfer error: %v", err)
+				targetUe.Log.Errorw("Send HandoverResourceAllocationUnsuccessfulTransfer failed", "error", err)
 			}
 			if problemDetails != nil {
-				targetUe.Log.Warnf("ProblemDetails[status: %d, Cause: %s]", problemDetails.Status, problemDetails.Cause)
+				targetUe.Log.Warnw("ProblemDetails[status]", "status", problemDetails.Status, "cause", problemDetails.Cause)
 			}
 		}
 	}
@@ -3623,12 +3632,12 @@ func HandleHandoverRequestAcknowledge(ctx ctxt.Context, ran *context.AmfRan, mes
 	sourceUe := targetUe.SourceUe
 	if sourceUe == nil {
 		// TODO: Send Namf_Communication_CreateUEContext Response to S-AMF
-		ran.Log.Errorln("handover between different Ue has not been implement yet")
+		ran.Log.Errorw("Handover between different Ue has not been implement yet")
 	} else {
 		ran.Log.Debugf("source: RanUeNgapID[%d] AmfUeNgapID[%d]", sourceUe.RanUeNgapId, sourceUe.AmfUeNgapId)
 		ran.Log.Debugf("target: RanUeNgapID[%d] AmfUeNgapID[%d]", targetUe.RanUeNgapId, targetUe.AmfUeNgapId)
 		if len(pduSessionResourceHandoverList.List) == 0 {
-			targetUe.Log.Infoln("handle Handover Preparation Failure [HoFailure In Target5GC NgranNode Or TargetSystem]")
+			targetUe.Log.Infow("Handover preparation failed: the target gNB or system could not take the UE")
 			cause := &ngapType.Cause{
 				Present: ngapType.CausePresentRadioNetwork,
 				RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -3650,19 +3659,19 @@ func HandleHandoverFailure(ctx ctxt.Context, ran *context.AmfRan, message *ngapT
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	unsuccessfulOutcome := message.UnsuccessfulOutcome // reject
 	if unsuccessfulOutcome == nil {
-		ran.Log.Errorln("Unsuccessful Message is nil")
+		ran.Log.Errorw("Unsuccessful Message is nil")
 		return
 	}
 
 	handoverFailure := unsuccessfulOutcome.Value.HandoverResourceAllocation
 	if handoverFailure == nil {
-		ran.Log.Errorln("HandoverFailure is nil")
+		ran.Log.Errorw("HandoverFailure is nil")
 		return
 	}
 
@@ -3685,7 +3694,7 @@ func HandleHandoverFailure(ctx ctxt.Context, ran *context.AmfRan, message *ngapT
 	if cause != nil {
 		causePresent, causeValue = printAndGetCause(ran, cause)
 	} else {
-		ran.Log.Warnln("Cause IE missing from HandoverFailure; using default")
+		ran.Log.Warnw("Cause IE missing from HandoverFailure; using default")
 		cause = &ngapType.Cause{
 			Present: causePresent,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -3699,14 +3708,14 @@ func HandleHandoverFailure(ctx ctxt.Context, ran *context.AmfRan, message *ngapT
 	}
 
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID IE missing from HandoverFailure")
+		ran.Log.Errorw("AMFUENGAPID IE missing from HandoverFailure")
 		return
 	}
 
 	targetUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 
 	if targetUe == nil {
-		ran.Log.Errorf("No UE Context[AmfUENGAPID: %d]", aMFUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[AmfUENGAPID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -3721,7 +3730,7 @@ func HandleHandoverFailure(ctx ctxt.Context, ran *context.AmfRan, message *ngapT
 	sourceUe := targetUe.SourceUe
 	if sourceUe == nil {
 		// TODO: handle N2 Handover between AMF
-		ran.Log.Errorln("N2 Handover between AMF has not been implemented yet")
+		ran.Log.Errorw("N2 Handover between AMF has not been implemented yet")
 	} else {
 		amfUe := targetUe.AmfUe
 		if amfUe != nil {
@@ -3733,7 +3742,7 @@ func HandleHandoverFailure(ctx ctxt.Context, ran *context.AmfRan, message *ngapT
 				}
 				_, _, _, err := consumer.SendUpdateSmContextN2HandoverCanceled(ctx, amfUe, smContext, causeAll)
 				if err != nil {
-					ran.Log.Errorf("Send UpdateSmContextN2HandoverCanceled Error for PduSessionId[%d]", pduSessionID)
+					ran.Log.Errorw("Send UpdateSmContextN2HandoverCanceled Error", "pdu_session_id", pduSessionID)
 				}
 				return true
 			})
@@ -3755,22 +3764,22 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	var iesCriticalityDiagnostics ngapType.CriticalityDiagnosticsIEList
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	HandoverRequired := initiatingMessage.Value.HandoverPreparation
 	if HandoverRequired == nil {
-		ran.Log.Errorln("HandoverRequired is nil")
+		ran.Log.Errorw("HandoverRequired is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle HandoverRequired")
+	ran.Log.Infow("Handover required by the source gNB", "gnb_name", ran.Name)
 	for i := 0; i < len(HandoverRequired.ProtocolIEs.List); i++ {
 		ie := HandoverRequired.ProtocolIEs.List[i]
 		switch ie.Id.Value {
@@ -3799,34 +3808,34 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	}
 
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AmfUeNgapID is nil")
+		ran.Log.Errorw("AmfUeNgapID is nil")
 		item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDAMFUENGAPID)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is nil")
+		ran.Log.Errorw("RanUeNgapID is nil")
 		item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDRANUENGAPID)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 
 	if handoverType == nil {
-		ran.Log.Errorln("handoverType is nil")
+		ran.Log.Errorw("HandoverType is nil")
 		item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDHandoverType)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 	if targetID == nil {
-		ran.Log.Errorln("targetID is nil")
+		ran.Log.Errorw("TargetID is nil")
 		item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDTargetID)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 	if pDUSessionResourceListHORqd == nil {
-		ran.Log.Errorln("pDUSessionResourceListHORqd is nil")
+		ran.Log.Errorw("PDUSessionResourceListHORqd is nil")
 		item := buildCriticalityDiagnosticsIEItem(
 			ngapType.ProtocolIEIDPDUSessionResourceListHORqd)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 	if sourceToTargetTransparentContainer == nil {
-		ran.Log.Errorln("sourceToTargetTransparentContainer is nil")
+		ran.Log.Errorw("SourceToTargetTransparentContainer is nil")
 		item := buildCriticalityDiagnosticsIEItem(
 			ngapType.ProtocolIEIDSourceToTargetTransparentContainer)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
@@ -3844,7 +3853,7 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 
 	sourceUe := ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if sourceUe == nil {
-		ran.Log.Errorf("Cannot find UE for RAN_UE_NGAP_ID[%d] ", rANUENGAPID.Value)
+		ran.Log.Errorw("Cannot find UE", "ran_ue_ngap_id", rANUENGAPID.Value)
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -3856,19 +3865,19 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	}
 	amfUe := sourceUe.AmfUe
 	if amfUe == nil {
-		ran.Log.Errorln("Cannot find amfUE from sourceUE")
+		ran.Log.Errorw("Cannot find amfUE from sourceUE")
 		return
 	}
 
 	if targetID.Present != ngapType.TargetIDPresentTargetRANNodeID {
-		ran.Log.Errorf("targetID type[%d] is not supported", targetID.Present)
+		ran.Log.Errorw("TargetID type is not supported", "present", targetID.Present)
 		return
 	}
 	amfUe.SetOnGoing(sourceUe.Ran.AnType, &context.OnGoingProcedureWithPrio{
 		Procedure: context.OnGoingProcedureN2Handover,
 	})
 	if !amfUe.SecurityContextIsValid() {
-		sourceUe.Log.Infoln("handle Handover Preparation Failure [Authentication Failure]")
+		sourceUe.Log.Infow("Handover preparation failed: the UE failed authentication")
 		cause = &ngapType.Cause{
 			Present: ngapType.CausePresentNas,
 			Nas: &ngapType.CauseNas{
@@ -3881,7 +3890,7 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	aMFSelf := context.AMF_Self()
 	targetRanNodeId, err := ngapConvert.RanIdToModels(targetID.TargetRANNodeID.GlobalRANNodeID)
 	if err != nil {
-		sourceUe.Log.Errorf("decode target RAN node ID failed: %+v", err)
+		sourceUe.Log.Errorw("Decode target RAN node ID failed", "error", err)
 		cause = &ngapType.Cause{
 			Present: ngapType.CausePresentProtocol,
 			Protocol: &ngapType.CauseProtocol{
@@ -3894,8 +3903,8 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 	targetRan, ok := aMFSelf.AmfRanFindByRanID(targetRanNodeId)
 	if !ok {
 		// handover between different AMF
-		sourceUe.Log.Warnf("Handover required : cannot find target Ran Node Id[%+v] in this AMF", targetRanNodeId)
-		sourceUe.Log.Errorln("Handover between different AMF has not been implemented yet")
+		sourceUe.Log.Warnw("Handover refused: the target gNB is not connected to this AMF", "target_ran", fmt.Sprintf("%+v", targetRanNodeId))
+		sourceUe.Log.Errorw("Handover between different AMF has not been implemented yet")
 		return
 		// TODO: Send to T-AMF
 		// Described in (23.502 4.9.1.3.2) step 3.Namf_Communication_CreateUEContext Request
@@ -3904,7 +3913,7 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 		sourceUe.HandOverType.Value = handoverType.Value
 		tai, err := ngapConvert.TaiToModels(targetID.TargetRANNodeID.SelectedTAI)
 		if err != nil {
-			sourceUe.Log.Errorf("decode selected TAI failed: %+v", err)
+			sourceUe.Log.Errorw("Decode selected TAI failed", "error", err)
 			cause = &ngapType.Cause{
 				Present: ngapType.CausePresentMisc,
 				Misc: &ngapType.CauseMisc{
@@ -3931,22 +3940,22 @@ func HandleHandoverRequired(ctx ctxt.Context, ran *context.AmfRan, message *ngap
 			response, _, _, err := consumer.SendUpdateSmContextN2HandoverPreparing(ctx, amfUe, smContext,
 				models.N2SMINFOTYPE_HANDOVER_REQUIRED, pDUSessionResourceHoItem.HandoverRequiredTransfer, "", &targetId)
 			if err != nil {
-				sourceUe.Log.Errorf("consumer.SendUpdateSmContextN2HandoverPreparing Error: %+v", err)
+				sourceUe.Log.Errorw("Consumer.SendUpdateSmContextN2HandoverPreparing failed", "error", err)
 			}
 			if response == nil {
-				sourceUe.Log.Errorf("SendUpdateSmContextN2HandoverPreparing Error for PduSessionId[%d]", pduSessionId)
+				sourceUe.Log.Errorw("SendUpdateSmContextN2HandoverPreparing Error", "pdu_session_id", pduSessionId)
 				continue
 			} else if response.GetBinaryDataN2SmInformation() != nil {
 				binaryData, err := util.ReadAndCleanupBinaryTempFile(response.GetBinaryDataN2SmInformation())
 				if err != nil {
-					sourceUe.Log.Errorf("readAll from response.BinaryDataN2SmInformation error: %v", err)
+					sourceUe.Log.Errorw("ReadAll from response.BinaryDataN2SmInformation failed", "error", err)
 				}
 				ngap_message.AppendPDUSessionResourceSetupListHOReq(&pduSessionReqList, pduSessionId,
 					smContext.Snssai(), binaryData)
 			}
 		}
 		if len(pduSessionReqList.List) == 0 {
-			sourceUe.Log.Infoln("handle Handover Preparation Failure [HoFailure In Target5GC NgranNode Or TargetSystem]")
+			sourceUe.Log.Infow("Handover preparation failed: the target gNB or system could not take the UE")
 			cause = &ngapType.Cause{
 				Present: ngapType.CausePresentRadioNetwork,
 				RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -3969,22 +3978,22 @@ func HandleHandoverCancel(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 	var cause *ngapType.Cause
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	HandoverCancel := initiatingMessage.Value.HandoverCancel
 	if HandoverCancel == nil {
-		ran.Log.Errorln("Handover Cancel is nil")
+		ran.Log.Errorw("Handover Cancel is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Handover Cancel")
+	ran.Log.Infow("Handover cancelled by the source gNB", "gnb_name", ran.Name)
 	for i := 0; i < len(HandoverCancel.ProtocolIEs.List); i++ {
 		ie := HandoverCancel.ProtocolIEs.List[i]
 		switch ie.Id.Value {
@@ -3992,38 +4001,38 @@ func HandleHandoverCancel(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AMFUENGAPID is nil")
+				ran.Log.Errorw("AMFUENGAPID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RANUENGAPID is nil")
+				ran.Log.Errorw("RANUENGAPID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDCause:
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Errorln(cause, "cause is nil")
+				ran.Log.Errorw("Handover cancel failed: cause is nil", "cause", tossilog.Text(cause))
 				return
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from HandoverCancel")
+		ran.Log.Errorw("RANUENGAPID IE missing from HandoverCancel")
 		return
 	}
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AMFUENGAPID IE missing from HandoverCancel")
+		ran.Log.Errorw("AMFUENGAPID IE missing from HandoverCancel")
 		return
 	}
 
 	sourceUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if sourceUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		cause := ngapType.Cause{
 			Present: ngapType.CausePresentRadioNetwork,
 			RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -4035,7 +4044,7 @@ func HandleHandoverCancel(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 	}
 
 	if sourceUe.AmfUeNgapId != aMFUENGAPID.Value {
-		ran.Log.Warnf("Conflict AMF_UE_NGAP_ID : %d != %d", sourceUe.AmfUeNgapId, aMFUENGAPID.Value)
+		ran.Log.Warnw("Conflict AMF_UE_NGAP_ID", "amf_ue_ngap_id", sourceUe.AmfUeNgapId, "amf_ue_ngap_id_2", aMFUENGAPID.Value)
 	}
 	ran.Log.Debugf("source: RAN_UE_NGAP_ID[%d] AMF_UE_NGAP_ID[%d]", sourceUe.RanUeNgapId, sourceUe.AmfUeNgapId)
 
@@ -4048,7 +4057,7 @@ func HandleHandoverCancel(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 	if targetUe == nil {
 		// Described in (23.502 4.11.1.2.3) step 2
 		// Todo : send to T-AMF invoke Namf_UeContextReleaseRequest(targetUe)
-		ran.Log.Errorln("N2 Handover between AMF has not been implemented yet")
+		ran.Log.Errorw("N2 Handover between AMF has not been implemented yet")
 	} else {
 		ran.Log.Debugf("target: RAN_UE_NGAP_ID[%d] AMF_UE_NGAP_ID[%d]", targetUe.RanUeNgapId, targetUe.AmfUeNgapId)
 		amfUe := sourceUe.AmfUe
@@ -4061,7 +4070,7 @@ func HandleHandoverCancel(ctx ctxt.Context, ran *context.AmfRan, message *ngapTy
 				}
 				_, _, _, err := consumer.SendUpdateSmContextN2HandoverCanceled(ctx, amfUe, smContext, causeAll)
 				if err != nil {
-					sourceUe.Log.Errorf("Send UpdateSmContextN2HandoverCanceled Error for PduSessionId[%d]", pduSessionID)
+					sourceUe.Log.Errorw("Send UpdateSmContextN2HandoverCanceled Error", "pdu_session_id", pduSessionID)
 				}
 				return true
 			})
@@ -4078,21 +4087,21 @@ func HandleUplinkRanStatusTransfer(ran *context.AmfRan, message *ngapType.NGAPPD
 	var ranUe *context.RanUe
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage // ignore
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	uplinkRanStatusTransfer := initiatingMessage.Value.UplinkRANStatusTransfer
 	if uplinkRanStatusTransfer == nil {
-		ran.Log.Errorln("UplinkRanStatusTransfer is nil")
+		ran.Log.Errorw("UplinkRanStatusTransfer is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Uplink Ran Status Transfer")
+	ran.Log.Infow("Uplink RAN status transfer received", "gnb_name", ran.Name)
 
 	for _, ie := range uplinkRanStatusTransfer.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -4100,31 +4109,31 @@ func HandleUplinkRanStatusTransfer(ran *context.AmfRan, message *ngapType.NGAPPD
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID: // reject
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANStatusTransferTransparentContainer: // reject
 			rANStatusTransferTransparentContainer = ie.Value.RANStatusTransferTransparentContainer
 			ran.Log.Debugln("decode IE RANStatusTransferTransparentContainer")
 			if rANStatusTransferTransparentContainer == nil {
-				ran.Log.Errorln("RANStatusTransferTransparentContainer is nil")
+				ran.Log.Errorw("RANStatusTransferTransparentContainer is nil")
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from UplinkRanStatusTransfer")
+		ran.Log.Errorw("RANUENGAPID IE missing from UplinkRanStatusTransfer")
 		return
 	}
 
 	ranUe = ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -4132,7 +4141,7 @@ func HandleUplinkRanStatusTransfer(ran *context.AmfRan, message *ngapType.NGAPPD
 
 	amfUe := ranUe.AmfUe
 	if amfUe == nil {
-		ranUe.Log.Errorln("AmfUe is nil")
+		ranUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 	// send to T-AMF using N1N2MessageTransfer (R16)
@@ -4140,14 +4149,14 @@ func HandleUplinkRanStatusTransfer(ran *context.AmfRan, message *ngapType.NGAPPD
 	// Send Downlink RAN Status Transfer
 	targetUe := ranUe.TargetUe
 	if targetUe != nil {
-		logger.NgapLog.Debug("Target AMF UE NGAP Id: ", targetUe.AmfUeNgapId)
-		logger.NgapLog.Debug("Target RAN UE NGAP Id: ", targetUe.RanUeNgapId)
+		logger.NgapLog.Debugw("Target AMF UE NGAP Id", "amf_ue_ngap_id", tossilog.Lazy(targetUe.AmfUeNgapId))
+		logger.NgapLog.Debugw("Target RAN UE NGAP Id", "ran_ue_ngap_id", tossilog.Lazy(targetUe.RanUeNgapId))
 	}
 
 	if rANStatusTransferTransparentContainer != nil {
 		ngap_message.SendDownlinkRanStatusTransfer(targetUe, *rANStatusTransferTransparentContainer)
 	} else {
-		ran.Log.Errorln("Cannot send downlink RAN status transfer: rANStatusTransferTransparentContainer is nil")
+		ran.Log.Errorw("Cannot send downlink RAN status transfer: rANStatusTransferTransparentContainer is nil")
 	}
 }
 
@@ -4158,63 +4167,63 @@ func HandleNasNonDeliveryIndication(ctx ctxt.Context, ran *context.AmfRan, messa
 	var cause *ngapType.Cause
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	nASNonDeliveryIndication := initiatingMessage.Value.NASNonDeliveryIndication
 	if nASNonDeliveryIndication == nil {
-		ran.Log.Errorln("NASNonDeliveryIndication is nil")
+		ran.Log.Errorw("NASNonDeliveryIndication is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Nas Non Delivery Indication")
+	ran.Log.Infow("The gNB could not deliver a NAS message to the UE", "gnb_name", ran.Name)
 
 	for _, ie := range nASNonDeliveryIndication.ProtocolIEs.List {
 		switch ie.Id.Value {
 		case ngapType.ProtocolIEIDAMFUENGAPID:
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDNASPDU:
 			nASPDU = ie.Value.NASPDU
 			if nASPDU == nil {
-				ran.Log.Errorln("NasPdu is nil")
+				ran.Log.Errorw("NasPdu is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDCause:
 			cause = ie.Value.Cause
 			if cause == nil {
-				ran.Log.Errorln("Cause is nil")
+				ran.Log.Errorw("Cause is nil")
 				return
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from NASNonDeliveryIndication")
+		ran.Log.Errorw("RANUENGAPID IE missing from NASNonDeliveryIndication")
 		return
 	}
 	if nASPDU == nil {
-		ran.Log.Errorln("NASPDU IE missing from NASNonDeliveryIndication")
+		ran.Log.Errorw("NASPDU IE missing from NASNonDeliveryIndication")
 		return
 	}
 
 	ranUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -4233,7 +4242,7 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 	var cause ngapType.Cause
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 
@@ -4253,22 +4262,22 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 
 		initiatingMessage := message.InitiatingMessage
 		if initiatingMessage == nil {
-			ran.Log.Errorln("Initiating Message is nil")
+			ran.Log.Errorw("Initiating Message is nil")
 			return false
 		}
 		rANConfigurationUpdate := initiatingMessage.Value.RANConfigurationUpdate
 		if rANConfigurationUpdate == nil {
-			ran.Log.Errorln("RAN Configuration is nil")
+			ran.Log.Errorw("RAN Configuration is nil")
 			return false
 		}
-		ran.Log.Infoln("handle Ran Configuration Update")
+		ran.Log.Infow("RAN configuration update received", "gnb_name", ran.Name)
 		for i := 0; i < len(rANConfigurationUpdate.ProtocolIEs.List); i++ {
 			ie := rANConfigurationUpdate.ProtocolIEs.List[i]
 			switch ie.Id.Value {
 			case ngapType.ProtocolIEIDRANNodeName:
 				rANNodeName = ie.Value.RANNodeName
 				if rANNodeName == nil {
-					ran.Log.Errorln("RAN Node Name is nil")
+					ran.Log.Errorw("RAN Node Name is nil")
 					return false
 				}
 				ran.Log.Debugf("decode IE RANNodeName = [%s]", rANNodeName.Value)
@@ -4276,20 +4285,20 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 				supportedTAList = ie.Value.SupportedTAList
 				ran.Log.Debugln("decode IE SupportedTAList")
 				if supportedTAList == nil {
-					ran.Log.Errorln("Supported TA List is nil")
+					ran.Log.Errorw("Supported TA List is nil")
 					return false
 				}
 			case ngapType.ProtocolIEIDDefaultPagingDRX:
 				pagingDRX = ie.Value.DefaultPagingDRX
 				if pagingDRX == nil {
-					ran.Log.Errorln("PagingDRX is nil")
+					ran.Log.Errorw("PagingDRX is nil")
 					return false
 				}
 				ran.Log.Debugf("decode IE PagingDRX = [%d]", pagingDRX.Value)
 			}
 		}
 		if supportedTAList == nil {
-			ran.Log.Warnln("RanConfigurationUpdate failure: Supported TA List is missing")
+			ran.Log.Warnw("RAN configuration update refused: the update lists no tracking area", "gnb_id", ran.GnbId, "gnb_name", ran.Name)
 			cause.Present = ngapType.CausePresentMisc
 			cause.Misc = &ngapType.CauseMisc{Value: ngapType.CauseMiscPresentUnspecified}
 			// Neither ran.Name nor ran.SupportedTAList is touched by this failure, so
@@ -4330,7 +4339,7 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 				broadcastPLMNItem := supportedTAItem.BroadcastPLMNList.List[j]
 				plmnId, err := ngapConvert.PlmnIdToModels(broadcastPLMNItem.PLMNIdentity)
 				if err != nil {
-					ran.Log.Errorf("decode supported TA PLMN failed: %+v", err)
+					ran.Log.Errorw("Decode supported TA PLMN failed", "error", err)
 					continue
 				}
 				plmnIdCopy := plmnId
@@ -4341,7 +4350,7 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 					if len(supportedTAI.SNssaiList) < capOfSNssaiList {
 						snssai, err := ngapConvert.SNssaiToModels(tAISliceSupportItem.SNSSAI)
 						if err != nil {
-							ran.Log.Errorf("decode supported TA S-NSSAI failed: %+v", err)
+							ran.Log.Errorw("Decode supported TA S-NSSAI failed", "error", err)
 							continue
 						}
 						supportedTAI.SNssaiList = append(supportedTAI.SNssaiList, snssai)
@@ -4359,7 +4368,7 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 		}
 
 		if len(candidateTAList) == 0 {
-			ran.Log.Warnln("RanConfigurationUpdate failure: No supported TA exist in RanConfigurationUpdate")
+			ran.Log.Warnw("RAN configuration update refused: no usable tracking area in the update", "gnb_id", ran.GnbId, "gnb_name", ran.Name)
 			cause.Present = ngapType.CausePresentMisc
 			cause.Misc = &ngapType.CauseMisc{
 				Value: ngapType.CauseMiscPresentUnspecified,
@@ -4370,8 +4379,8 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 			copy(taiList, context.AMF_Self().SupportTaiLists)
 			for i := range taiList {
 				taiList[i].Tac = util.TACConfigToModels(taiList[i].Tac)
-				ran.Log.Infof("Supported Tai List in AMF Plmn: %v, Tac: %v", taiList[i].PlmnId, taiList[i].Tac)
 			}
+			ran.Log.Infow("Tracking areas this AMF serves", "tai", context.TaisText(taiList))
 			for i, tai := range candidateTAList {
 				if context.InTaiList(tai.Tai, taiList) {
 					found = true
@@ -4380,7 +4389,8 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 				}
 			}
 			if !found {
-				ran.Log.Warnln("RanConfigurationUpdate failure: Cannot find Served TAI in AMF")
+				ran.Log.Warnw("RAN configuration update refused: none of the gNB's tracking areas is served by this AMF", "gnb_id", ran.GnbId, "gnb_name", ran.Name,
+					"gnb_tai", gnbTais(candidateTAList), "amf_tai", context.TaisText(taiList), "cause", "unknown-PLMN-or-SNPN")
 				cause.Present = ngapType.CausePresentMisc
 				cause.Misc = &ngapType.CauseMisc{
 					Value: ngapType.CauseMiscPresentUnknownPLMNOrSNPN,
@@ -4424,10 +4434,10 @@ func HandleRanConfigurationUpdate(ran *context.AmfRan, message *ngapType.NGAPPDU
 		// so publish that under whatever identity and list are now current, or the RAN goes
 		// unrepresented until an unrelated connect or disconnect happens to touch it.
 		ran.SetRanStats(context.RanConnected)
-		ran.Log.Infoln("handle RanConfigurationUpdateAcknowledge")
+		ran.Log.Infow("RAN configuration update acknowledged", "gnb_name", ran.Name)
 		ngap_message.SendRanConfigurationUpdateAcknowledge(ran, nil)
 	} else {
-		ran.Log.Infoln("handle RanConfigurationUpdateAcknowledgeFailure")
+		ran.Log.Infow("RAN configuration update acknowledgement failed", "gnb_name", ran.Name)
 		ngap_message.SendRanConfigurationUpdateFailure(ran, cause, nil)
 	}
 }
@@ -4436,17 +4446,17 @@ func HandleUplinkRanConfigurationTransfer(ran *context.AmfRan, message *ngapType
 	var sONConfigurationTransferUL *ngapType.SONConfigurationTransfer
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	uplinkRANConfigurationTransfer := initiatingMessage.Value.UplinkRANConfigurationTransfer
 	if uplinkRANConfigurationTransfer == nil {
-		ran.Log.Errorln("ErrorIndication is nil")
+		ran.Log.Errorw("ErrorIndication is nil")
 		return
 	}
 
@@ -4456,7 +4466,7 @@ func HandleUplinkRanConfigurationTransfer(ran *context.AmfRan, message *ngapType
 			sONConfigurationTransferUL = ie.Value.SONConfigurationTransferUL
 			ran.Log.Debugln("decode IE SONConfigurationTransferUL")
 			if sONConfigurationTransferUL == nil {
-				ran.Log.Warnln("sONConfigurationTransferUL is nil")
+				ran.Log.Warnw("SONConfigurationTransferUL is nil")
 			}
 		}
 	}
@@ -4464,7 +4474,7 @@ func HandleUplinkRanConfigurationTransfer(ran *context.AmfRan, message *ngapType
 	if sONConfigurationTransferUL != nil {
 		targetRanNodeID, err := ngapConvert.RanIdToModels(sONConfigurationTransferUL.TargetRANNodeIDSON.GlobalRANNodeID)
 		if err != nil {
-			ran.Log.Errorf("decode target RAN node ID failed: %+v", err)
+			ran.Log.Errorw("Decode target RAN node ID failed", "error", err)
 			return
 		}
 
@@ -4476,7 +4486,7 @@ func HandleUplinkRanConfigurationTransfer(ran *context.AmfRan, message *ngapType
 
 		targetRan, ok := aMFSelf.AmfRanFindByRanID(targetRanNodeID)
 		if !ok {
-			ran.Log.Warnln("targetRan is nil")
+			ran.Log.Warnw("TargetRan is nil")
 		}
 
 		ngap_message.SendDownlinkRanConfigurationTransfer(targetRan, sONConfigurationTransferUL)
@@ -4490,21 +4500,21 @@ func HandleUplinkUEAssociatedNRPPATransport(ran *context.AmfRan, message *ngapTy
 	var nRPPaPDU *ngapType.NRPPaPDU
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	uplinkUEAssociatedNRPPaTransport := initiatingMessage.Value.UplinkUEAssociatedNRPPaTransport
 	if uplinkUEAssociatedNRPPaTransport == nil {
-		ran.Log.Errorln("uplinkUEAssociatedNRPPaTransport is nil")
+		ran.Log.Errorw("UplinkUEAssociatedNRPPaTransport is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Uplink UE Associated NRPPA Transpor")
+	ran.Log.Infow("Uplink UE-associated NRPPa transport received", "gnb_name", ran.Name)
 
 	for _, ie := range uplinkUEAssociatedNRPPaTransport.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -4512,51 +4522,51 @@ func HandleUplinkUEAssociatedNRPPATransport(ran *context.AmfRan, message *ngapTy
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE aMFUENGAPID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID: // reject
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE rANUENGAPID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRoutingID: // reject
 			routingID = ie.Value.RoutingID
 			ran.Log.Debugln("decode IE routingID")
 			if routingID == nil {
-				ran.Log.Errorln("routingID is nil")
+				ran.Log.Errorw("RoutingID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDNRPPaPDU: // reject
 			nRPPaPDU = ie.Value.NRPPaPDU
 			ran.Log.Debugln("decode IE nRPPaPDU")
 			if nRPPaPDU == nil {
-				ran.Log.Errorln("nRPPaPDU is nil")
+				ran.Log.Errorw("NRPPaPDU is nil")
 				return
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is nil")
+		ran.Log.Errorw("RanUeNgapID is nil")
 		return
 	}
 
 	if routingID == nil {
-		ran.Log.Errorln("routingID is nil")
+		ran.Log.Errorw("RoutingID is nil")
 		return
 	}
 
 	if nRPPaPDU == nil {
-		ran.Log.Errorln("nRPPaPDU is nil")
+		ran.Log.Errorw("NRPPaPDU is nil")
 		return
 	}
 
 	ranUe := ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -4564,7 +4574,7 @@ func HandleUplinkUEAssociatedNRPPATransport(ran *context.AmfRan, message *ngapTy
 
 	ranUe.RoutingID = hex.EncodeToString(routingID.Value)
 
-	// TODO: Forward NRPPaPDU to LMF
+	forwardUplinkUEAssociatedNRPPa(ran, ranUe, routingID.Value, nRPPaPDU.Value)
 }
 
 func HandleUplinkNonUEAssociatedNRPPATransport(ran *context.AmfRan, message *ngapType.NGAPPDU) {
@@ -4572,21 +4582,21 @@ func HandleUplinkNonUEAssociatedNRPPATransport(ran *context.AmfRan, message *nga
 	var nRPPaPDU *ngapType.NRPPaPDU
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("Initiating Message is nil")
+		ran.Log.Errorw("Initiating Message is nil")
 		return
 	}
 	uplinkNonUEAssociatedNRPPATransport := initiatingMessage.Value.UplinkNonUEAssociatedNRPPaTransport
 	if uplinkNonUEAssociatedNRPPATransport == nil {
-		ran.Log.Errorln("Uplink Non UE Associated NRPPA Transport is nil")
+		ran.Log.Errorw("Uplink Non UE Associated NRPPA Transport is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Uplink Non UE Associated NRPPA Transport")
+	ran.Log.Infow("Uplink non-UE-associated NRPPa transport received", "gnb_name", ran.Name)
 
 	for i := 0; i < len(uplinkNonUEAssociatedNRPPATransport.ProtocolIEs.List); i++ {
 		ie := uplinkNonUEAssociatedNRPPATransport.ProtocolIEs.List[i]
@@ -4602,17 +4612,14 @@ func HandleUplinkNonUEAssociatedNRPPATransport(ran *context.AmfRan, message *nga
 	}
 
 	if routingID == nil {
-		ran.Log.Errorln("RoutingID is nil")
+		ran.Log.Errorw("RoutingID is nil")
 		return
 	}
-	// Forward routingID to LMF
-	// Described in (23.502 4.13.5.6)
-
 	if nRPPaPDU == nil {
-		ran.Log.Errorln("NRPPaPDU is nil")
+		ran.Log.Errorw("NRPPaPDU is nil")
 		return
 	}
-	// TODO: Forward NRPPaPDU to LMF
+	forwardUplinkNonUEAssociatedNRPPa(ran, routingID.Value, nRPPaPDU.Value) // to the LMF the Routing ID names (TS 23.502 4.13.5.6)
 }
 
 func HandleLocationReport(ran *context.AmfRan, message *ngapType.NGAPPDU) {
@@ -4623,71 +4630,71 @@ func HandleLocationReport(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	var locationReportingRequestType *ngapType.LocationReportingRequestType
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	locationReport := initiatingMessage.Value.LocationReport
 	if locationReport == nil {
-		ran.Log.Errorln("LocationReport is nil")
+		ran.Log.Errorw("LocationReport is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Location Report")
+	ran.Log.Infow("Location report received", "gnb_name", ran.Name)
 	for _, ie := range locationReport.ProtocolIEs.List {
 		switch ie.Id.Value {
 		case ngapType.ProtocolIEIDAMFUENGAPID: // reject
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID: // reject
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDUserLocationInformation: // ignore
 			userLocationInformation = ie.Value.UserLocationInformation
 			ran.Log.Debugln("decode IE userLocationInformation")
 			if userLocationInformation == nil {
-				ran.Log.Warnln("userLocationInformation is nil")
+				ran.Log.Warnw("UserLocationInformation is nil")
 			}
 		case ngapType.ProtocolIEIDUEPresenceInAreaOfInterestList: // optional, ignore
 			uEPresenceInAreaOfInterestList = ie.Value.UEPresenceInAreaOfInterestList
 			ran.Log.Debugln("decode IE uEPresenceInAreaOfInterestList")
 			if uEPresenceInAreaOfInterestList == nil {
-				ran.Log.Warnln("uEPresenceInAreaOfInterestList is nil [optional]")
+				ran.Log.Warnw("UEPresenceInAreaOfInterestList is nil [optional]")
 			}
 		case ngapType.ProtocolIEIDLocationReportingRequestType: // ignore
 			locationReportingRequestType = ie.Value.LocationReportingRequestType
 			ran.Log.Debugln("decode IE LocationReportingRequestType")
 			if locationReportingRequestType == nil {
-				ran.Log.Warnln("LocationReportingRequestType is nil")
+				ran.Log.Warnw("LocationReportingRequestType is nil")
 			}
 		}
 	}
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is missing")
+		ran.Log.Errorw("RanUeNgapID is missing")
 		return
 	}
 	if userLocationInformation == nil {
-		ran.Log.Warnln("userLocationInformation is missing")
+		ran.Log.Warnw("UserLocationInformation is missing")
 		return
 	}
 	if locationReportingRequestType == nil {
-		ran.Log.Warnln("LocationReportingRequestType is missing")
+		ran.Log.Warnw("LocationReportingRequestType is missing")
 		return
 	}
 
 	ranUe := ran.RanUeFindByRanUeNgapID(rANUENGAPID.Value)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 
@@ -4705,7 +4712,7 @@ func HandleLocationReport(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	case ngapType.EventTypePresentUePresenceInAreaOfInterest:
 		ranUe.Log.Debugln("to report UE presence in the area of interest")
 		if uEPresenceInAreaOfInterestList == nil {
-			ran.Log.Warnln("UEPresenceInAreaOfInterestList is missing")
+			ran.Log.Warnw("UEPresenceInAreaOfInterestList is missing")
 			return
 		}
 		for _, uEPresenceInAreaOfInterestItem := range uEPresenceInAreaOfInterestList.List {
@@ -4744,21 +4751,21 @@ func HandleUERadioCapabilityInfoIndication(ran *context.AmfRan, message *ngapTyp
 	var uERadioCapabilityForPaging *ngapType.UERadioCapabilityForPaging
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	uERadioCapabilityInfoIndication := initiatingMessage.Value.UERadioCapabilityInfoIndication
 	if uERadioCapabilityInfoIndication == nil {
-		ran.Log.Errorln("UERadioCapabilityInfoIndication is nil")
+		ran.Log.Errorw("UERadioCapabilityInfoIndication is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle UE Radio Capability Info Indication")
+	ran.Log.Infow("UE radio capability information received", "gnb_name", ran.Name)
 
 	for i := 0; i < len(uERadioCapabilityInfoIndication.ProtocolIEs.List); i++ {
 		ie := uERadioCapabilityInfoIndication.ProtocolIEs.List[i]
@@ -4767,48 +4774,48 @@ func HandleUERadioCapabilityInfoIndication(ran *context.AmfRan, message *ngapTyp
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUERadioCapability:
 			uERadioCapability = ie.Value.UERadioCapability
 			ran.Log.Debugln("decode IE UERadioCapability")
 			if uERadioCapability == nil {
-				ran.Log.Errorln("UERadioCapability is nil")
+				ran.Log.Errorw("UERadioCapability is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDUERadioCapabilityForPaging:
 			uERadioCapabilityForPaging = ie.Value.UERadioCapabilityForPaging
 			ran.Log.Debugln("decode IE UERadioCapabilityForPaging")
 			if uERadioCapabilityForPaging == nil {
-				ran.Log.Errorln("UERadioCapabilityForPaging is nil")
+				ran.Log.Errorw("UERadioCapabilityForPaging is nil")
 				return
 			}
 		}
 	}
 
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RANUENGAPID IE missing from UERadioCapabilityInfoIndication")
+		ran.Log.Errorw("RANUENGAPID IE missing from UERadioCapabilityInfoIndication")
 		return
 	}
 
 	ranUe := findRanUeByRanNgapID(ran, rANUENGAPID)
 	if ranUe == nil {
-		ran.Log.Errorf("No UE Context[RanUeNgapID: %d]", rANUENGAPID.Value)
+		ran.Log.Errorw("No UE Context[RanUeNgapID]", "ran_ue_ngap_id", rANUENGAPID.Value)
 		return
 	}
 	ran.Log.Debugf("RanUeNgapID[%d] AmfUeNgapID[%d]", ranUe.RanUeNgapId, ranUe.AmfUeNgapId)
 	amfUe := ranUe.AmfUe
 
 	if amfUe == nil {
-		ranUe.Log.Errorln("amfUe is nil")
+		ranUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 	if uERadioCapability != nil {
@@ -4834,22 +4841,22 @@ func HandleAMFconfigurationUpdateFailure(ran *context.AmfRan, message *ngapType.
 	var cause *ngapType.Cause
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	unsuccessfulOutcome := message.UnsuccessfulOutcome
 	if unsuccessfulOutcome == nil {
-		ran.Log.Errorln("Unsuccessful Message is nil")
+		ran.Log.Errorw("Unsuccessful Message is nil")
 		return
 	}
 
 	AMFconfigurationUpdateFailure := unsuccessfulOutcome.Value.AMFConfigurationUpdate
 	if AMFconfigurationUpdateFailure == nil {
-		ran.Log.Errorln("AMFConfigurationUpdateFailure is nil")
+		ran.Log.Errorw("AMFConfigurationUpdateFailure is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle AMF Confioguration Update Failure")
+	ran.Log.Infow("AMF configuration update refused by the gNB", "gnb_name", ran.Name)
 
 	for _, ie := range AMFconfigurationUpdateFailure.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -4857,7 +4864,7 @@ func HandleAMFconfigurationUpdateFailure(ran *context.AmfRan, message *ngapType.
 			cause = ie.Value.Cause
 			ran.Log.Debugln("decode IE Cause")
 			if cause == nil {
-				ran.Log.Errorln("Cause is nil")
+				ran.Log.Errorw("Cause is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDCriticalityDiagnostics:
@@ -4878,21 +4885,21 @@ func HandleAMFconfigurationUpdateAcknowledge(ran *context.AmfRan, message *ngapT
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 	var aMFTNLAssociationFailedToSetupList *ngapType.TNLAssociationList
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	successfulOutcome := message.SuccessfulOutcome
 	if successfulOutcome == nil {
-		ran.Log.Errorln("SuccessfulOutcome is nil")
+		ran.Log.Errorw("SuccessfulOutcome is nil")
 		return
 	}
 	aMFConfigurationUpdateAcknowledge := successfulOutcome.Value.AMFConfigurationUpdate
 	if aMFConfigurationUpdateAcknowledge == nil {
-		ran.Log.Errorln("AMFConfigurationUpdateAcknowledge is nil")
+		ran.Log.Errorw("AMFConfigurationUpdateAcknowledge is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle AMF Configuration Update Acknowledge")
+	ran.Log.Infow("AMF configuration update acknowledged by the gNB", "gnb_name", ran.Name)
 
 	for i := 0; i < len(aMFConfigurationUpdateAcknowledge.ProtocolIEs.List); i++ {
 		ie := aMFConfigurationUpdateAcknowledge.ProtocolIEs.List[i]
@@ -4901,7 +4908,7 @@ func HandleAMFconfigurationUpdateAcknowledge(ran *context.AmfRan, message *ngapT
 			aMFTNLAssociationSetupList = ie.Value.AMFTNLAssociationSetupList
 			ran.Log.Debugln("decode IE AMFTNLAssociationSetupList")
 			if aMFTNLAssociationSetupList == nil {
-				ran.Log.Errorln("AMFTNLAssociationSetupList is nil")
+				ran.Log.Errorw("AMFTNLAssociationSetupList is nil")
 				return
 			}
 		case ngapType.ProtocolIEIDCriticalityDiagnostics:
@@ -4912,7 +4919,7 @@ func HandleAMFconfigurationUpdateAcknowledge(ran *context.AmfRan, message *ngapT
 			aMFTNLAssociationFailedToSetupList = ie.Value.AMFTNLAssociationFailedToSetupList
 			ran.Log.Debugln("decode IE AMFTNLAssociationFailedToSetupList")
 			if aMFTNLAssociationFailedToSetupList == nil {
-				ran.Log.Errorln("AMFTNLAssociationFailedToSetupList is nil")
+				ran.Log.Errorw("AMFTNLAssociationFailedToSetupList is nil")
 				return
 			}
 		}
@@ -4930,17 +4937,17 @@ func HandleErrorIndication(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	var criticalityDiagnostics *ngapType.CriticalityDiagnostics
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	errorIndication := initiatingMessage.Value.ErrorIndication
 	if errorIndication == nil {
-		ran.Log.Errorln("ErrorIndication is nil")
+		ran.Log.Errorw("ErrorIndication is nil")
 		return
 	}
 
@@ -4950,13 +4957,13 @@ func HandleErrorIndication(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 			aMFUENGAPID = ie.Value.AMFUENGAPID
 			ran.Log.Debugln("decode IE AmfUeNgapID")
 			if aMFUENGAPID == nil {
-				ran.Log.Errorln("AmfUeNgapID is nil")
+				ran.Log.Errorw("AmfUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDRANUENGAPID:
 			rANUENGAPID = ie.Value.RANUENGAPID
 			ran.Log.Debugln("decode IE RanUeNgapID")
 			if rANUENGAPID == nil {
-				ran.Log.Errorln("RanUeNgapID is nil")
+				ran.Log.Errorw("RanUeNgapID is nil")
 			}
 		case ngapType.ProtocolIEIDCause:
 			cause = ie.Value.Cause
@@ -4968,7 +4975,7 @@ func HandleErrorIndication(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	}
 
 	if cause == nil && criticalityDiagnostics == nil {
-		ran.Log.Errorln("[ErrorIndication] both Cause IE and CriticalityDiagnostics IE are nil, should have at least one")
+		ran.Log.Errorw("[ErrorIndication] both Cause IE and CriticalityDiagnostics IE are nil, should have at least one")
 		return
 	}
 
@@ -5034,7 +5041,7 @@ func recoverPendingMessageAfterStaleUeNgapID(
 	if ranUe == nil {
 		// Both sides agree the UE is not here, which is the one case where there is
 		// nothing to repair.
-		ran.Log.Infoln("error indication reports an unknown UE-NGAP-ID that this AMF does not hold either")
+		ran.Log.Infow("Error indication reports an unknown UE-NGAP-ID that this AMF does not hold either")
 		return
 	}
 
@@ -5042,7 +5049,7 @@ func recoverPendingMessageAfterStaleUeNgapID(
 	// above can land on a UE belonging to a different gNB. Removing that one and paging
 	// its subscriber on the word of an unrelated peer is worse than doing nothing.
 	if ranUe.Ran != ran {
-		ran.Log.Warnln("error indication names a UE-NGAP-ID held for a different gNB, ignoring it")
+		ran.Log.Warnw("Error indication names a UE-NGAP-ID held for a different gNB, ignoring it")
 		return
 	}
 
@@ -5055,23 +5062,23 @@ func recoverPendingMessageAfterStaleUeNgapID(
 	// this failure, and the paging below would be built for a UE that still looks
 	// connected.
 	if err := ranUe.Remove(); err != nil {
-		ran.Log.Errorf("could not remove the stale UE context: %v", err)
+		ran.Log.Errorw("Could not remove the stale UE context", "error", err)
 	}
 
 	if amfUe == nil {
-		ran.Log.Infoln("released a stale UE context the gNB no longer knows; it carried no UE")
+		ran.Log.Infow("Released a stale UE context the gNB no longer knows; it carried no UE")
 		return
 	}
 
 	pending := amfUe.N1N2Message
 	if pending == nil {
-		amfUe.GmmLog.Infoln("released a stale UE context the gNB no longer knows; nothing was pending for it")
+		amfUe.GmmLog.Infow("Released a stale UE context the gNB no longer knows; nothing was pending for it")
 		return
 	}
 
 	anType := ran.AnType
 	if onGoing := amfUe.GetOnGoing(anType); onGoing.Procedure == context.OnGoingProcedurePaging {
-		amfUe.GmmLog.Infoln("released a stale UE context; a paging procedure is already running for it")
+		amfUe.GmmLog.Infow("Released a stale UE context; a paging procedure is already running for it")
 		return
 	}
 
@@ -5081,7 +5088,7 @@ func recoverPendingMessageAfterStaleUeNgapID(
 
 	pkg, err := ngap_message.BuildPaging(amfUe, nil, anType == models.ACCESSTYPE_NON_3_GPP_ACCESS)
 	if err != nil {
-		amfUe.GmmLog.Errorf("build paging after a stale UE-NGAP-ID failed: %v", err)
+		amfUe.GmmLog.Errorw("Build paging after a stale UE-NGAP-ID failed", "error", err)
 		// Paging was never sent, so no T3513 will fire to clear the transient state set
 		// above; reset it so the UE is not left in an OnGoingProcedurePaging conflict.
 		amfUe.N1N2Message = nil
@@ -5092,7 +5099,7 @@ func recoverPendingMessageAfterStaleUeNgapID(
 		return
 	}
 
-	amfUe.GmmLog.Infoln("gNB does not know this UE; released the stale context and paging for the pending message")
+	amfUe.GmmLog.Infow("GNB does not know this UE; released the stale context and paging for the pending message")
 	ngap_message.SendPaging(amfUe, pkg)
 }
 
@@ -5108,21 +5115,21 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	var iesCriticalityDiagnostics ngapType.CriticalityDiagnosticsIEList
 
 	if message == nil {
-		ran.Log.Errorln("NGAP Message is nil")
+		ran.Log.Errorw("NGAP Message is nil")
 		return
 	}
 	initiatingMessage := message.InitiatingMessage // ignore
 	if initiatingMessage == nil {
-		ran.Log.Errorln("InitiatingMessage is nil")
+		ran.Log.Errorw("InitiatingMessage is nil")
 		return
 	}
 	cellTrafficTrace := initiatingMessage.Value.CellTrafficTrace
 	if cellTrafficTrace == nil {
-		ran.Log.Errorln("CellTrafficTrace is nil")
+		ran.Log.Errorw("CellTrafficTrace is nil")
 		return
 	}
 
-	ran.Log.Infoln("handle Cell Traffic Trace")
+	ran.Log.Infow("Cell traffic trace received", "gnb_name", ran.Name)
 
 	for _, ie := range cellTrafficTrace.ProtocolIEs.List {
 		switch ie.Id.Value {
@@ -5145,12 +5152,12 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 		}
 	}
 	if aMFUENGAPID == nil {
-		ran.Log.Errorln("AmfUeNgapID is nil")
+		ran.Log.Errorw("AmfUeNgapID is nil")
 		item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDAMFUENGAPID)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
 	if rANUENGAPID == nil {
-		ran.Log.Errorln("RanUeNgapID is nil")
+		ran.Log.Errorw("RanUeNgapID is nil")
 		item := buildCriticalityDiagnosticsIEItem(ngapType.ProtocolIEIDRANUENGAPID)
 		iesCriticalityDiagnostics.List = append(iesCriticalityDiagnostics.List, item)
 	}
@@ -5168,7 +5175,7 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	if aMFUENGAPID != nil {
 		ranUe = context.AMF_Self().RanUeFindByAmfUeNgapID(aMFUENGAPID.Value)
 		if ranUe == nil {
-			ran.Log.Errorf("No UE Context[AmfUeNgapID: %d]", aMFUENGAPID.Value)
+			ran.Log.Errorw("No UE Context[AmfUeNgapID]", "amf_ue_ngap_id", aMFUENGAPID.Value)
 			cause := ngapType.Cause{
 				Present: ngapType.CausePresentRadioNetwork,
 				RadioNetwork: &ngapType.CauseRadioNetwork{
@@ -5184,11 +5191,11 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	ran.Log.Debugf("UE: AmfUeNgapID[%d], RanUeNgapID[%d]", ranUe.AmfUeNgapId, ranUe.RanUeNgapId)
 
 	if nGRANTraceID == nil || nGRANCGI == nil || traceCollectionEntityIPAddress == nil {
-		ran.Log.Errorln("CellTrafficTrace missing NGRANTraceID, NGRANCGI, or TraceCollectionEntityIPAddress IE")
+		ran.Log.Errorw("CellTrafficTrace missing NGRANTraceID, NGRANCGI, or TraceCollectionEntityIPAddress IE")
 		return
 	}
 	if len(nGRANTraceID.Value) != 8 {
-		ran.Log.Errorf("CellTrafficTrace NGRANTraceID has unexpected length (%d bytes, want 8)", len(nGRANTraceID.Value))
+		ran.Log.Errorw("CellTrafficTrace NGRANTraceID has unexpected length (bytes, want 8)", "n_gran_trace_id_count", len(nGRANTraceID.Value))
 		return
 	}
 
@@ -5200,7 +5207,7 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	case ngapType.NGRANCGIPresentNRCGI:
 		plmnID, err := ngapConvert.PlmnIdToModels(nGRANCGI.NRCGI.PLMNIdentity)
 		if err != nil {
-			ranUe.Log.Errorf("decode NRCGI PLMN failed: %+v", err)
+			ranUe.Log.Errorw("Decode NRCGI PLMN failed", "error", err)
 			break
 		}
 		cellID := ngapConvert.BitStringToHex(&nGRANCGI.NRCGI.NRCellIdentity.Value)
@@ -5208,7 +5215,7 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 	case ngapType.NGRANCGIPresentEUTRACGI:
 		plmnID, err := ngapConvert.PlmnIdToModels(nGRANCGI.EUTRACGI.PLMNIdentity)
 		if err != nil {
-			ranUe.Log.Errorf("decode EUTRACGI PLMN failed: %+v", err)
+			ranUe.Log.Errorw("Decode EUTRACGI PLMN failed", "error", err)
 			break
 		}
 		cellID := ngapConvert.BitStringToHex(&nGRANCGI.EUTRACGI.EUTRACellIdentity.Value)
@@ -5232,48 +5239,48 @@ func HandleCellTrafficTrace(ran *context.AmfRan, message *ngapType.NGAPPDU) {
 
 func printAndGetCause(ran *context.AmfRan, cause *ngapType.Cause) (present int, value aper.Enumerated) {
 	if cause == nil {
-		ran.Log.Errorln("Cause is nil")
+		ran.Log.Errorw("Cause is nil")
 		return 0, 0
 	}
 	present = cause.Present
 	switch cause.Present {
 	case ngapType.CausePresentRadioNetwork:
 		if cause.RadioNetwork == nil {
-			ran.Log.Errorln("Cause RadioNetwork is nil")
+			ran.Log.Errorw("Cause RadioNetwork is nil")
 			return present, 0
 		}
-		ran.Log.Warnf("Cause RadioNetwork[%d]", cause.RadioNetwork.Value)
+		ran.Log.Warnw("Cause RadioNetwork", "radio_network", cause.RadioNetwork.Value)
 		value = cause.RadioNetwork.Value
 	case ngapType.CausePresentTransport:
 		if cause.Transport == nil {
-			ran.Log.Errorln("Cause Transport is nil")
+			ran.Log.Errorw("Cause Transport is nil")
 			return present, 0
 		}
-		ran.Log.Warnf("Cause Transport[%d]", cause.Transport.Value)
+		ran.Log.Warnw("Cause Transport", "transport", cause.Transport.Value)
 		value = cause.Transport.Value
 	case ngapType.CausePresentProtocol:
 		if cause.Protocol == nil {
-			ran.Log.Errorln("Cause Protocol is nil")
+			ran.Log.Errorw("Cause Protocol is nil")
 			return present, 0
 		}
-		ran.Log.Warnf("Cause Protocol[%d]", cause.Protocol.Value)
+		ran.Log.Warnw("Cause Protocol", "protocol", cause.Protocol.Value)
 		value = cause.Protocol.Value
 	case ngapType.CausePresentNas:
 		if cause.Nas == nil {
-			ran.Log.Errorln("Cause Nas is nil")
+			ran.Log.Errorw("Cause Nas is nil")
 			return present, 0
 		}
-		ran.Log.Warnf("Cause Nas[%d]", cause.Nas.Value)
+		ran.Log.Warnw("Cause Nas", "nas", cause.Nas.Value)
 		value = cause.Nas.Value
 	case ngapType.CausePresentMisc:
 		if cause.Misc == nil {
-			ran.Log.Errorln("Cause Misc is nil")
+			ran.Log.Errorw("Cause Misc is nil")
 			return present, 0
 		}
-		ran.Log.Warnf("Cause Misc[%d]", cause.Misc.Value)
+		ran.Log.Warnw("Cause Misc", "misc", cause.Misc.Value)
 		value = cause.Misc.Value
 	default:
-		ran.Log.Errorf("Invalid Cause group[%d]", cause.Present)
+		ran.Log.Errorw("Invalid Cause group", "present", cause.Present)
 	}
 	return present, value
 }
@@ -5358,4 +5365,28 @@ func buildCriticalityDiagnosticsIEItem(ieID int64) (
 	}
 
 	return item
+}
+
+// pagingDRXText names the gNB's default paging cycle (TS 38.413 9.3.1.90): "32" ... "256" radio frames.
+func pagingDRXText(v aper.Enumerated) string {
+	switch v {
+	case ngapType.PagingDRXPresentV32:
+		return "32"
+	case ngapType.PagingDRXPresentV64:
+		return "64"
+	case ngapType.PagingDRXPresentV128:
+		return "128"
+	case ngapType.PagingDRXPresentV256:
+		return "256"
+	}
+	return fmt.Sprintf("unknown(%d)", v)
+}
+
+// gnbTais lists a gNB's tracking areas as PLMN/TAC.
+func gnbTais(list []context.SupportedTAI) string {
+	tais := make([]models.Tai, 0, len(list))
+	for _, t := range list {
+		tais = append(tais, t.Tai)
+	}
+	return context.TaisText(tais)
 }

@@ -6,11 +6,12 @@
 package message
 
 import (
+	"fmt"
 	"os"
 
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/aper"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer/callback"
@@ -24,12 +25,12 @@ func SendToRan(ran *context.AmfRan, packet []byte) {
 			// guards below; reaching here means the AMF itself was in a state it did
 			// not expect -- a RanUe restored from the database with no transport, for
 			// one -- and the message was not sent.
-			logger.NgapLog.Errorf("internal fault while sending to gNB, message not sent: %+v", err)
+			logger.NgapLog.Errorw("Internal fault while sending to gNB, message not sent", "error", err)
 		}
 	}()
 
 	if ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
@@ -40,7 +41,7 @@ func SendToRan(ran *context.AmfRan, packet []byte) {
 	}
 
 	if len(packet) == 0 {
-		ranLog.Errorln("packet len is 0")
+		ranLog.Errorw("Packet len is 0")
 		return
 	}
 
@@ -49,7 +50,7 @@ func SendToRan(ran *context.AmfRan, packet []byte) {
 		// it does not survive storage -- so without this the caller does not fail, it
 		// stops, holding whatever it holds. The guard mirrors the nil-Conn one below.
 		if ran.Amf2RanMsgChan == nil {
-			ranLog.Errorln("Ran msg chan is nil")
+			ranLog.Errorw("Ran msg chan is nil")
 			return
 		}
 
@@ -62,22 +63,22 @@ func SendToRan(ran *context.AmfRan, packet []byte) {
 		ran.Amf2RanMsgChan <- msg
 	} else {
 		if ran.Conn == nil {
-			ranLog.Errorln("Ran conn is nil")
+			ranLog.Errorw("Ran conn is nil")
 			return
 		}
 
 		if ran.Conn.RemoteAddr() == nil {
-			ranLog.Errorln("Ran addr is nil")
+			ranLog.Errorw("Ran addr is nil")
 			return
 		}
 
-		ranLog.Debugln("send NGAP message To Ran")
+		ranLog.Debugw("Send NGAP message To Ran")
 
 		if n, err := ran.Conn.Write(packet); err != nil {
-			ranLog.Errorf("send error: %+v", err)
+			ranLog.Errorw("Send failed", "error", err)
 			return
 		} else {
-			ranLog.Debugf("Write %d bytes", n)
+			ranLog.Debugw("Write bytes", "n", n)
 		}
 	}
 }
@@ -86,17 +87,17 @@ func SendToRanUe(ue *context.RanUe, packet []byte) {
 	var ran *context.AmfRan
 
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
 	if ran = ue.Ran; ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
 	if ue.AmfUe == nil {
-		ue.Log.Warnln("AmfUe is nil")
+		ue.Log.Warnw("No UE context behind this radio connection")
 	}
 
 	SendToRan(ran, packet)
@@ -104,13 +105,13 @@ func SendToRanUe(ue *context.RanUe, packet []byte) {
 
 func NasSendToRan(ue *context.AmfUe, accessType models.AccessType, packet []byte) {
 	if ue == nil {
-		logger.NgapLog.Errorln("AmfUe is nil")
+		logger.NgapLog.Errorw("AmfUe is nil")
 		return
 	}
 
 	ranUe := ue.GetRanUe(accessType)
 	if ranUe == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
@@ -118,11 +119,14 @@ func NasSendToRan(ue *context.AmfUe, accessType models.AccessType, packet []byte
 }
 
 func SendNGSetupResponse(ran *context.AmfRan) {
-	ran.Log.Infoln("send NG-Setup response")
+	amf := context.AMF_Self()
+	ran.Log.Infow("NG Setup accepted", "gnb_id", ran.GnbId, "gnb_name", ran.Name,
+		"plmn", context.SupportedPlmnsText(ran.SupportedTAList), "tac", context.SupportedTacsText(ran.SupportedTAList),
+		"slices", context.SupportedSlicesText(ran.SupportedTAList), "amf_name", amf.Name, "relative_capacity", amf.RelativeCapacity)
 
 	pkt, err := BuildNGSetupResponse()
 	if err != nil {
-		ran.Log.Errorf("build NGSetupResponse failed: %s", err.Error())
+		ran.Log.Errorw("Build NGSetupResponse failed", "error", err)
 		return
 	}
 	ran.SetRanStats(context.RanConnected)
@@ -130,16 +134,16 @@ func SendNGSetupResponse(ran *context.AmfRan) {
 }
 
 func SendNGSetupFailure(ran *context.AmfRan, cause ngapType.Cause) {
-	ran.Log.Infoln("send NG-Setup failure")
+	ran.Log.Warnw("NG Setup failure sent to the gNB", "gnb_id", ran.GnbId, "gnb_name", ran.Name, "cause", causeText(cause))
 
 	if cause.Present == ngapType.CausePresentNothing {
-		ran.Log.Errorln("cause present is nil")
+		ran.Log.Errorw("Cause present is nil")
 		return
 	}
 
 	pkt, err := BuildNGSetupFailure(cause)
 	if err != nil {
-		ran.Log.Errorf("build NGSetupFailure failed: %s", err.Error())
+		ran.Log.Errorw("Build NGSetupFailure failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -148,16 +152,16 @@ func SendNGSetupFailure(ran *context.AmfRan, cause ngapType.Cause) {
 func SendNGResetAcknowledge(ran *context.AmfRan, partOfNGInterface *ngapType.UEAssociatedLogicalNGConnectionList,
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
-	ran.Log.Infoln("send NG Reset Acknowledge")
+	ran.Log.Infow("NG reset acknowledged to the gNB", "gnb_name", ran.Name)
 
 	if partOfNGInterface != nil && len(partOfNGInterface.List) == 0 {
-		ran.Log.Errorln("length of partOfNGInterface is 0")
+		ran.Log.Errorw("Length of partOfNGInterface is 0")
 		return
 	}
 
 	pkt, err := BuildNGResetAcknowledge(partOfNGInterface, criticalityDiagnostics)
 	if err != nil {
-		ran.Log.Errorf("build NGResetAcknowledge failed: %s", err.Error())
+		ran.Log.Errorw("Build NGResetAcknowledge failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -167,19 +171,19 @@ func SendDownlinkNasTransport(ue *context.RanUe, nasPdu []byte,
 	mobilityRestrictionList *ngapType.MobilityRestrictionList,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send Downlink Nas Transport")
+	ue.Log.Infow("Downlink NAS transport sent to the gNB")
 
 	if len(nasPdu) == 0 {
-		ue.Log.Errorln("send DownlinkNasTransport Error: nasPdu is nil")
+		ue.Log.Errorw("Send DownlinkNasTransport Error: nasPdu is nil")
 	}
 
 	pkt, err := BuildDownlinkNasTransport(ue, nasPdu, mobilityRestrictionList)
 	if err != nil {
-		ue.Log.Errorf("build DownlinkNasTransport failed: %s", err.Error())
+		ue.Log.Errorw("Build DownlinkNasTransport failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -189,15 +193,15 @@ func SendPDUSessionResourceReleaseCommand(ue *context.RanUe, nasPdu []byte,
 	pduSessionResourceReleasedList ngapType.PDUSessionResourceToReleaseListRelCmd,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send PDU Session Resource Release Command")
+	ue.Log.Infow("PDU session resource release command sent")
 
 	pkt, err := BuildPDUSessionResourceReleaseCommand(ue, nasPdu, pduSessionResourceReleasedList)
 	if err != nil {
-		ue.Log.Errorf("build PDUSessionResourceReleaseCommand failed: %s", err.Error())
+		ue.Log.Errorw("Build PDUSessionResourceReleaseCommand failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -205,15 +209,15 @@ func SendPDUSessionResourceReleaseCommand(ue *context.RanUe, nasPdu []byte,
 
 func SendUEContextReleaseCommand(ue *context.RanUe, action context.RelAction, causePresent int, cause aper.Enumerated) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send UE Context Release Command")
+	ue.Log.Infow("UE context release command sent", "action", fmt.Sprint(action), "cause", fmt.Sprintf("%d/%d", causePresent, cause))
 
 	pkt, err := BuildUEContextReleaseCommand(ue, causePresent, cause)
 	if err != nil {
-		ue.Log.Errorf("build UEContextReleaseCommand failed: %s", err.Error())
+		ue.Log.Errorw("Build UEContextReleaseCommand failed", "error", err)
 		return
 	}
 	ue.ReleaseAction = action
@@ -232,15 +236,15 @@ func SendErrorIndication(ran *context.AmfRan, amfUeNgapId, ranUeNgapId *int64, c
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
-	ran.Log.Infoln("send Error Indication")
+	ran.Log.Infow("Error indication sent to the gNB", "gnb_name", ran.Name)
 
 	pkt, err := BuildErrorIndication(amfUeNgapId, ranUeNgapId, cause, criticalityDiagnostics)
 	if err != nil {
-		ran.Log.Errorf("build ErrorIndication failed: %s", err.Error())
+		ran.Log.Errorw("Build ErrorIndication failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -248,15 +252,15 @@ func SendErrorIndication(ran *context.AmfRan, amfUeNgapId, ranUeNgapId *int64, c
 
 func SendHandoverCancelAcknowledge(ue *context.RanUe, criticalityDiagnostics *ngapType.CriticalityDiagnostics) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send Handover Cancel Acknowledge")
+	ue.Log.Infow("Handover cancel acknowledged")
 
 	pkt, err := BuildHandoverCancelAcknowledge(ue, criticalityDiagnostics)
 	if err != nil {
-		ue.Log.Errorf("build HandoverCancelAcknowledge failed: %s", err.Error())
+		ue.Log.Errorw("Build HandoverCancelAcknowledge failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -268,20 +272,20 @@ func SendPDUSessionResourceSetupRequest(ue *context.RanUe, nasPdu []byte,
 	pduSessionResourceSetupRequestList ngapType.PDUSessionResourceSetupListSUReq,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send PDU Session Resource Setup Request")
+	ue.Log.Infow("PDU session resource setup request sent")
 
 	if len(pduSessionResourceSetupRequestList.List) > context.MaxNumOfPDUSessions {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	pkt, err := BuildPDUSessionResourceSetupRequest(ue, nasPdu, pduSessionResourceSetupRequestList)
 	if err != nil {
-		ue.Log.Errorf("build PDUSessionResourceSetupRequest failed: %s", err.Error())
+		ue.Log.Errorw("Build PDUSessionResourceSetupRequest failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -296,26 +300,26 @@ func SendPDUSessionResourceModifyConfirm(
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send PDU Session Resource Modify Confirm")
+	ue.Log.Infow("PDU session resource modification confirmed")
 
 	if len(pduSessionResourceModifyConfirmList.List) > context.MaxNumOfPDUSessions {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	if len(pduSessionResourceFailedToModifyList.List) > context.MaxNumOfPDUSessions {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	pkt, err := BuildPDUSessionResourceModifyConfirm(ue, pduSessionResourceModifyConfirmList,
 		pduSessionResourceFailedToModifyList, criticalityDiagnostics)
 	if err != nil {
-		ue.Log.Errorf("build PDUSessionResourceModifyConfirm failed: %s", err.Error())
+		ue.Log.Errorw("Build PDUSessionResourceModifyConfirm failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -326,20 +330,20 @@ func SendPDUSessionResourceModifyRequest(ue *context.RanUe,
 	pduSessionResourceModifyRequestList ngapType.PDUSessionResourceModifyListModReq,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send PDU Session Resource Modify Request")
+	ue.Log.Infow("PDU session resource modify request sent")
 
 	if len(pduSessionResourceModifyRequestList.List) > context.MaxNumOfPDUSessions {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	pkt, err := BuildPDUSessionResourceModifyRequest(ue, pduSessionResourceModifyRequestList)
 	if err != nil {
-		ue.Log.Errorf("build PDUSessionResourceModifyRequest failed: %s", err.Error())
+		ue.Log.Errorw("Build PDUSessionResourceModifyRequest failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -355,21 +359,21 @@ func SendInitialContextSetupRequest(
 	emergencyFallbackIndicator *ngapType.EmergencyFallbackIndicator,
 ) {
 	if amfUe == nil {
-		logger.NgapLog.Errorln("AmfUe is nil")
+		logger.NgapLog.Errorw("AmfUe is nil")
 		return
 	}
 
 	ranUe := amfUe.GetRanUe(anType)
 	if ranUe == nil {
-		logger.NgapLog.Errorln("send Initial Context Setup Request: RanUe is nil")
+		logger.NgapLog.Errorw("Send Initial Context Setup Request: RanUe is nil")
 		return
 	}
 
-	ranUe.Log.Infoln("send Initial Context Setup Request")
+	ranUe.Log.Infow("Initial context setup request sent")
 
 	if pduSessionResourceSetupRequestList != nil {
 		if len(pduSessionResourceSetupRequestList.List) > context.MaxNumOfPDUSessions {
-			ranUe.Log.Errorln("Pdu List out of range")
+			ranUe.Log.Errorw("Pdu List out of range")
 			return
 		}
 	}
@@ -377,7 +381,7 @@ func SendInitialContextSetupRequest(
 	pkt, err := BuildInitialContextSetupRequest(amfUe, anType, nasPdu, pduSessionResourceSetupRequestList,
 		rrcInactiveTransitionReportRequest, coreNetworkAssistanceInfo, emergencyFallbackIndicator)
 	if err != nil {
-		ranUe.Log.Errorf("build InitialContextSetupRequest failed: %s", err.Error())
+		ranUe.Log.Errorw("Build InitialContextSetupRequest failed", "error", err)
 		return
 	}
 	ranUe.SentInitialContextSetupRequest = true
@@ -396,26 +400,26 @@ func SendHandoverCommand(
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if sourceUe == nil {
-		logger.NgapLog.Errorln("SourceUe is nil")
+		logger.NgapLog.Errorw("SourceUe is nil")
 		return
 	}
 
-	sourceUe.Log.Infoln("send Handover Command")
+	sourceUe.Log.Infow("Handover command sent to the source gNB")
 
 	if len(pduSessionResourceHandoverList.List) > context.MaxNumOfPDUSessions {
-		sourceUe.Log.Errorln("Pdu List out of range")
+		sourceUe.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	if len(pduSessionResourceToReleaseList.List) > context.MaxNumOfPDUSessions {
-		sourceUe.Log.Errorln("Pdu List out of range")
+		sourceUe.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	pkt, err := BuildHandoverCommand(sourceUe, pduSessionResourceHandoverList, pduSessionResourceToReleaseList,
 		container, criticalityDiagnostics)
 	if err != nil {
-		sourceUe.Log.Errorf("build HandoverCommand failed: %s", err.Error())
+		sourceUe.Log.Errorw("Build HandoverCommand failed", "error", err)
 		return
 	}
 	SendToRanUe(sourceUe, pkt)
@@ -428,15 +432,15 @@ func SendHandoverPreparationFailure(sourceUe *context.RanUe, cause ngapType.Caus
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if sourceUe == nil {
-		logger.NgapLog.Errorln("SourceUe is nil")
+		logger.NgapLog.Errorw("SourceUe is nil")
 		return
 	}
 
-	sourceUe.Log.Infoln("send Handover Preparation Failure")
+	sourceUe.Log.Infow("Handover preparation failure sent to the source gNB")
 
 	amfUe := sourceUe.AmfUe
 	if amfUe == nil {
-		sourceUe.Log.Errorln("amfUe is nil")
+		sourceUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 	amfUe.SetOnGoing(sourceUe.Ran.AnType, &context.OnGoingProcedureWithPrio{
@@ -444,7 +448,7 @@ func SendHandoverPreparationFailure(sourceUe *context.RanUe, cause ngapType.Caus
 	})
 	pkt, err := BuildHandoverPreparationFailure(sourceUe, cause, criticalityDiagnostics)
 	if err != nil {
-		sourceUe.Log.Errorf("build HandoverPreparationFailure failed: %s", err.Error())
+		sourceUe.Log.Errorw("Build HandoverPreparationFailure failed", "error", err)
 		return
 	}
 	SendToRanUe(sourceUe, pkt)
@@ -462,40 +466,40 @@ func SendHandoverRequest(sourceUe *context.RanUe, targetRan *context.AmfRan, cau
 	sourceToTargetTransparentContainer ngapType.SourceToTargetTransparentContainer, nsci bool,
 ) {
 	if sourceUe == nil {
-		logger.NgapLog.Errorln("sourceUe is nil")
+		logger.NgapLog.Errorw("SourceUe is nil")
 		return
 	}
 
-	sourceUe.Log.Infoln("send Handover Request")
+	sourceUe.Log.Infow("Handover request sent to the target gNB")
 
 	amfUe := sourceUe.AmfUe
 	if amfUe == nil {
-		sourceUe.Log.Errorln("amfUe is nil")
+		sourceUe.Log.Errorw("AmfUe is nil")
 		return
 	}
 	if targetRan == nil {
-		sourceUe.Log.Errorln("targetRan is nil")
+		sourceUe.Log.Errorw("TargetRan is nil")
 		return
 	}
 
 	if sourceUe.TargetUe != nil {
-		sourceUe.Log.Errorln("Handover Required Duplicated")
+		sourceUe.Log.Errorw("Handover Required Duplicated")
 		return
 	}
 
 	if len(pduSessionResourceSetupListHOReq.List) > context.MaxNumOfPDUSessions {
-		sourceUe.Log.Errorln("Pdu List out of range")
+		sourceUe.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	if len(sourceToTargetTransparentContainer.Value) == 0 {
-		sourceUe.Log.Errorln("Source To Target TransparentContainer is nil")
+		sourceUe.Log.Errorw("Source To Target TransparentContainer is nil")
 		return
 	}
 
 	var targetUe *context.RanUe
 	if targetUeTmp, err := targetRan.NewRanUe(context.RanUeNgapIdUnspecified); err != nil {
-		sourceUe.Log.Errorf("create target UE error: %+v", err)
+		sourceUe.Log.Errorw("Create target UE failed", "error", err)
 	} else {
 		targetUe = targetUeTmp
 	}
@@ -507,7 +511,7 @@ func SendHandoverRequest(sourceUe *context.RanUe, targetRan *context.AmfRan, cau
 	pkt, err := BuildHandoverRequest(targetUe, cause, pduSessionResourceSetupListHOReq,
 		sourceToTargetTransparentContainer, nsci)
 	if err != nil {
-		sourceUe.Log.Errorf("build HandoverRequest failed: %s", err.Error())
+		sourceUe.Log.Errorw("Build HandoverRequest failed", "error", err)
 		return
 	}
 	SendToRanUe(targetUe, pkt)
@@ -532,19 +536,19 @@ func SendPathSwitchRequestAcknowledge(
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send Path Switch Request Acknowledge")
+	ue.Log.Infow("Path switch accepted")
 
 	if len(pduSessionResourceSwitchedList.List) > context.MaxNumOfPDUSessions {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	if len(pduSessionResourceReleasedList.List) > context.MaxNumOfPDUSessions {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
@@ -552,7 +556,7 @@ func SendPathSwitchRequestAcknowledge(
 		newSecurityContextIndicator, coreNetworkAssistanceInformation, rrcInactiveTransitionReportRequest,
 		criticalityDiagnostics)
 	if err != nil {
-		ue.Log.Errorf("build PathSwitchRequestAcknowledge failed: %s", err.Error())
+		ue.Log.Errorw("Build PathSwitchRequestAcknowledge failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -567,17 +571,17 @@ func SendPathSwitchRequestFailure(
 	pduSessionResourceReleasedList *ngapType.PDUSessionResourceReleasedListPSFail,
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
-	ran.Log.Infoln("send Path Switch Request Failure")
+	ran.Log.Infow("Path switch refused", "gnb_name", ran.Name)
 
 	if pduSessionResourceReleasedList != nil && len(pduSessionResourceReleasedList.List) > context.MaxNumOfPDUSessions {
-		ran.Log.Errorln("Pdu List out of range")
+		ran.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	pkt, err := BuildPathSwitchRequestFailure(amfUeNgapId, ranUeNgapId, pduSessionResourceReleasedList,
 		criticalityDiagnostics)
 	if err != nil {
-		ran.Log.Errorf("build PathSwitchRequestFailure failed: %s", err.Error())
+		ran.Log.Errorw("Build PathSwitchRequestFailure failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -586,20 +590,20 @@ func SendPathSwitchRequestFailure(
 // RanStatusTransferTransparentContainer from Uplink Ran Configuration Transfer
 func SendDownlinkRanStatusTransfer(ue *context.RanUe, container ngapType.RANStatusTransferTransparentContainer) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send Downlink Ran Status Transfer")
+	ue.Log.Infow("Downlink RAN status transfer sent")
 
 	if len(container.DRBsSubjectToStatusTransferList.List) > context.MaxNumOfDRBs {
-		ue.Log.Errorln("Pdu List out of range")
+		ue.Log.Errorw("Pdu List out of range")
 		return
 	}
 
 	pkt, err := BuildDownlinkRanStatusTransfer(ue, container)
 	if err != nil {
-		ue.Log.Errorf("build DownlinkRanStatusTransfer failed: %s", err.Error())
+		ue.Log.Errorw("Build DownlinkRanStatusTransfer failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
@@ -618,7 +622,7 @@ func SendDownlinkRanStatusTransfer(ue *context.RanUe, container ngapType.RANStat
 func SendPaging(ue *context.AmfUe, ngapBuf []byte) {
 	// var pagingPriority *ngapType.PagingPriority
 	if ue == nil {
-		logger.NgapLog.Errorln("AmfUe is nil")
+		logger.NgapLog.Errorw("AmfUe is nil")
 		return
 	}
 
@@ -628,15 +632,15 @@ func SendPaging(ue *context.AmfUe, ngapBuf []byte) {
 	// }
 	// pkt, err := BuildPaging(ue, pagingPriority, pagingOriginNon3GPP)
 	// if err != nil {
-	// 	ngaplog.Errorf("build Paging failed: %s", err.Error())
+	// 	ngaplog.Errorw("Build Paging failed", "error", err)
 	// }
 	taiList := ue.GetRegistrationArea(models.ACCESSTYPE__3_GPP_ACCESS)
 	context.AMF_Self().AmfRanPool.Range(func(key, value interface{}) bool {
 		ran := value.(*context.AmfRan)
 		for _, item := range ran.SupportedTAListSnapshot() {
 			if context.InTaiList(item.Tai, taiList) {
-				ue.GmmLog.Infof("send Paging to TAI(%+v, Tac:%+v)",
-					item.Tai.PlmnId, item.Tai.Tac)
+				ue.GmmLog.Infow("Paging sent", ue.LogFacts("gnb_name", ran.Name, "paged_tai",
+					context.PlmnText(item.Tai.PlmnId)+"/"+item.Tai.Tac)...)
 				SendToRan(ran, ngapBuf)
 				break
 			}
@@ -647,7 +651,7 @@ func SendPaging(ue *context.AmfUe, ngapBuf []byte) {
 	if context.AMF_Self().T3513Cfg.Enable {
 		cfg := context.AMF_Self().T3513Cfg
 		ue.T3513 = context.NewTimer(cfg.ExpireTime, cfg.MaxRetryTimes, func(expireTimes int32) {
-			ue.GmmLog.Warnf("T3513 expires, retransmit Paging (retry: %d)", expireTimes)
+			ue.GmmLog.Warnw("No answer to the paging, sent again", ue.LogFacts("timer", "T3513", "retry", expireTimes)...)
 			context.AMF_Self().AmfRanPool.Range(func(key, value interface{}) bool {
 				ran := value.(*context.AmfRan)
 				for _, item := range ran.SupportedTAListSnapshot() {
@@ -659,7 +663,7 @@ func SendPaging(ue *context.AmfUe, ngapBuf []byte) {
 				return true
 			})
 		}, func() {
-			ue.GmmLog.Warnf("T3513 expires %d times, abort paging procedure", cfg.MaxRetryTimes)
+			ue.GmmLog.Warnw("Paging unanswered after every try: procedure aborted", ue.LogFacts("timer", "T3513", "tries", cfg.MaxRetryTimes)...)
 			ue.T3513 = nil // clear the timer
 			if ue.GetOnGoing(models.ACCESSTYPE__3_GPP_ACCESS).Procedure != context.OnGoingProcedureN2Handover {
 				callback.SendN1N2TransferFailureNotification(ue, models.N1N2MESSAGETRANSFERCAUSE_UE_NOT_RESPONDING)
@@ -677,26 +681,26 @@ func SendRerouteNasRequest(ue *context.AmfUe, anType models.AccessType, amfUeNga
 	allowedNSSAI *ngapType.AllowedNSSAI,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("AmfUe is nil")
+		logger.NgapLog.Errorw("AmfUe is nil")
 		return
 	}
 
 	ranUe := ue.GetRanUe(anType)
 	if ranUe == nil {
-		logger.NgapLog.Errorln("send Reroute Nas Request: RanUe is nil")
+		logger.NgapLog.Errorw("Send Reroute Nas Request: RanUe is nil")
 		return
 	}
 
-	ranUe.Log.Infoln("send Reroute Nas Request")
+	ranUe.Log.Infow("NAS reroute request sent")
 
 	if len(ngapMessage) == 0 {
-		ranUe.Log.Errorln("Ngap Message is nil")
+		ranUe.Log.Errorw("Ngap Message is nil")
 		return
 	}
 
 	pkt, err := BuildRerouteNasRequest(ue, anType, amfUeNgapID, ngapMessage, allowedNSSAI)
 	if err != nil {
-		ranUe.Log.Errorf("build RerouteNasRequest failed: %s", err.Error())
+		ranUe.Log.Errorw("Build RerouteNasRequest failed", "error", err)
 		return
 	}
 	NasSendToRan(ue, anType, pkt)
@@ -707,15 +711,15 @@ func SendRanConfigurationUpdateAcknowledge(
 	ran *context.AmfRan, criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
-	ran.Log.Infoln("send Ran Configuration Update Acknowledge")
+	ran.Log.Infow("RAN configuration update accepted", "gnb_name", ran.Name)
 
 	pkt, err := BuildRanConfigurationUpdateAcknowledge(criticalityDiagnostics)
 	if err != nil {
-		ran.Log.Errorf("build RanConfigurationUpdateAcknowledge failed: %s", err.Error())
+		ran.Log.Errorw("Build RanConfigurationUpdateAcknowledge failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -728,15 +732,15 @@ func SendRanConfigurationUpdateFailure(ran *context.AmfRan, cause ngapType.Cause
 	criticalityDiagnostics *ngapType.CriticalityDiagnostics,
 ) {
 	if ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
-	ran.Log.Infoln("send Ran Configuration Update Failure")
+	ran.Log.Infow("RAN configuration update failure sent to the gNB", "gnb_name", ran.Name)
 
 	pkt, err := BuildRanConfigurationUpdateFailure(cause, criticalityDiagnostics)
 	if err != nil {
-		ran.Log.Errorf("build RanConfigurationUpdateFailure failed: %s", err.Error())
+		ran.Log.Errorw("Build RanConfigurationUpdateFailure failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -750,20 +754,20 @@ func SendRanConfigurationUpdateFailure(ran *context.AmfRan, cause ngapType.Cause
 // Defined in 23.501 5.21.2.2.2
 func SendAMFStatusIndication(ran *context.AmfRan, unavailableGUAMIList ngapType.UnavailableGUAMIList) {
 	if ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
-	ran.Log.Infoln("send AMF Status Indication")
+	ran.Log.Infow("AMF status indication sent", "gnb_name", ran.Name)
 
 	if len(unavailableGUAMIList.List) > context.MaxNumOfServedGuamiList {
-		ran.Log.Errorln("GUAMI List out of range")
+		ran.Log.Errorw("GUAMI List out of range")
 		return
 	}
 
 	pkt, err := BuildAMFStatusIndication(unavailableGUAMIList)
 	if err != nil {
-		ran.Log.Errorf("build AMFStatusIndication failed: %s", err.Error())
+		ran.Log.Errorw("Build AMFStatusIndication failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -772,15 +776,15 @@ func SendAMFStatusIndication(ran *context.AmfRan, unavailableGUAMIList ngapType.
 // SONConfigurationTransfer = sONConfigurationTransfer from uplink Ran Configuration Transfer
 func SendDownlinkRanConfigurationTransfer(ran *context.AmfRan, transfer *ngapType.SONConfigurationTransfer) {
 	if ran == nil {
-		logger.NgapLog.Errorln("Ran is nil")
+		logger.NgapLog.Errorw("Ran is nil")
 		return
 	}
 
-	ran.Log.Infoln("send Downlink Ran Configuration Transfer")
+	ran.Log.Infow("Downlink RAN configuration transfer sent", "gnb_name", ran.Name)
 
 	pkt, err := BuildDownlinkRanConfigurationTransfer(transfer)
 	if err != nil {
-		ran.Log.Errorf("build DownlinkRanConfigurationTransfer failed: %s", err.Error())
+		ran.Log.Errorw("Build DownlinkRanConfigurationTransfer failed", "error", err)
 		return
 	}
 	SendToRan(ran, pkt)
@@ -803,28 +807,60 @@ func SendLocationReportingControl(
 	eventType ngapType.EventType,
 ) {
 	if ue == nil {
-		logger.NgapLog.Errorln("RanUe is nil")
+		logger.NgapLog.Errorw("RanUe is nil")
 		return
 	}
 
-	ue.Log.Infoln("send Location Reporting Control")
+	ue.Log.Infow("Location reporting control sent")
 
 	if AOIList != nil && len(AOIList.List) > context.MaxNumOfAOI {
-		ue.Log.Errorln("AOI List out of range")
+		ue.Log.Errorw("AOI List out of range")
 		return
 	}
 
 	if eventType.Value == ngapType.EventTypePresentStopUePresenceInAreaOfInterest {
 		if LocationReportingReferenceIDToBeCancelled < 1 || LocationReportingReferenceIDToBeCancelled > 64 {
-			ue.Log.Errorln("LocationReportingReferenceIDToBeCancelled out of range (should be 1 ~ 64)")
+			ue.Log.Errorw("LocationReportingReferenceIDToBeCancelled out of range (should be 1 ~ 64)")
 			return
 		}
 	}
 
 	pkt, err := BuildLocationReportingControl(ue, AOIList, LocationReportingReferenceIDToBeCancelled, eventType)
 	if err != nil {
-		ue.Log.Errorf("build LocationReportingControl failed: %s", err.Error())
+		ue.Log.Errorw("Build LocationReportingControl failed", "error", err)
 		return
 	}
 	SendToRanUe(ue, pkt)
+}
+
+// causeText names an NGAP cause (TS 38.413 9.3.1.2) for a log line: "misc/unknown-PLMN-or-SNPN", "protocol/3", ...
+func causeText(cause ngapType.Cause) string {
+	switch cause.Present {
+	case ngapType.CausePresentRadioNetwork:
+		if cause.RadioNetwork != nil {
+			return fmt.Sprintf("radio-network/%d", cause.RadioNetwork.Value)
+		}
+	case ngapType.CausePresentTransport:
+		if cause.Transport != nil {
+			return fmt.Sprintf("transport/%d", cause.Transport.Value)
+		}
+	case ngapType.CausePresentNas:
+		if cause.Nas != nil {
+			return fmt.Sprintf("nas/%d", cause.Nas.Value)
+		}
+	case ngapType.CausePresentProtocol:
+		if cause.Protocol != nil {
+			return fmt.Sprintf("protocol/%d", cause.Protocol.Value)
+		}
+	case ngapType.CausePresentMisc:
+		if cause.Misc != nil {
+			names := []string{"control-processing-overload", "not-enough-user-plane-processing-resources",
+				"hardware-failure", "om-intervention", "unknown-PLMN-or-SNPN", "unspecified"}
+			if v := int(cause.Misc.Value); v >= 0 && v < len(names) {
+				return "misc/" + names[v]
+			}
+			return fmt.Sprintf("misc/%d", cause.Misc.Value)
+		}
+	}
+	return "none"
 }

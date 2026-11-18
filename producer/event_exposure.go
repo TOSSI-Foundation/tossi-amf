@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
+	"github.com/google/uuid"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -48,16 +49,20 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
 
 	contextEventSubscription := context.AMFContextEventSubscription{}
 	contextEventSubscription.EventSubscription = subscription
+	// maxReports as requested: the immediate reports below decrement the subscription's counter.
+	var maxReports *int32
+	if subscription.Options != nil && subscription.Options.MaxReports != nil {
+		value := *subscription.Options.MaxReports
+		maxReports = &value
+	}
 	var isImmediate bool
 	var immediateFlags []bool
 	var reportlist []models.AmfEventReport
 
-	id, err := amfSelf.EventSubscriptionIDGenerator.Allocate()
-	if err != nil {
-		problemDetails := utils.ProblemDetailsWithCause("Unspecified NF failure", http.StatusInternalServerError, "Failed to allocate subscription ID", utils.CauseUnspecifiedNfFailure)
-		return nil, problemDetails
-	}
-	newSubscriptionID := strconv.Itoa(int(id))
+	// Never reused, also across restarts: a consumer's late request for a subscription that ended
+	// (a recovery DELETE, a PATCH) must not reach a newer one. TS 29.518 gives subscriptionId no
+	// format beyond a string.
+	newSubscriptionID := uuid.NewString()
 
 	// store subscription in context
 	ueEventSubscription := context.AmfUeEventSubscription{}
@@ -75,6 +80,13 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
 
 	// TODO: GA: Review the constructor of NewExtAmfEventSubscription. Is there anything else missing?
 	extAmfEventSubscription := models.NewExtAmfEventSubscription(ueEvents, contextEventSubscription.EventSubscription.GetEventNotifyUri(), contextEventSubscription.EventSubscription.GetNotifyCorrelationId(), contextEventSubscription.EventSubscription.GetNfId())
+	// The UE's copy carries the options too: the state of its immediate reports (active,
+	// remaining duration, ONE_TIME) is read from them (NewAmfEventReport). A copy of the
+	// struct, as ModifyAMFEventSubscriptionProcedure replaces rather than edits the options.
+	if subscription.Options != nil {
+		options := *subscription.Options
+		extAmfEventSubscription.Options = &options
+	}
 	ueEventSubscription.EventSubscription = extAmfEventSubscription
 	ueEventSubscription.Timestamp = time.Now().UTC()
 
@@ -86,10 +98,15 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
 		problemDetails := utils.ProblemDetailsWithCause("Event list empty", http.StatusBadRequest, "Event list is empty", utils.CauseSubscriptionEventlistEmpty)
 		return nil, problemDetails
 	}
+	if problemDetails := uesInAreaProblem(subscription); problemDetails != nil {
+		return nil, problemDetails
+	}
 
 	for _, events := range subscription.EventList {
-		immediateFlags = append(immediateFlags, events.GetImmediateFlag())
-		if events.GetImmediateFlag() {
+		// UES_IN_AREA_REPORT is reported for the subscription, not per UE (ues_in_area.go).
+		perUe := events.GetImmediateFlag() && events.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT
+		immediateFlags = append(immediateFlags, perUe)
+		if perUe {
 			isImmediate = true
 		}
 	}
@@ -197,6 +214,7 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
 			ue.DeleteEventSubscription(newSubscriptionID)
 		}
 	}
+	reportlist = append(reportlist, uesInAreaImmediate(subscription, time.Now().UTC())...)
 	if len(reportlist) > 0 {
 		createdEventSubscription.ReportList = reportlist
 		// delete subscription
@@ -204,12 +222,18 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
 			amfSelf.DeleteEventSubscription(newSubscriptionID)
 		}
 	}
+	if beforeNotifierCreated != nil {
+		beforeNotifierCreated()
+	}
+	if stored, ok := amfSelf.FindEventSubscription(newSubscriptionID); ok {
+		notifier.created(newSubscriptionID, stored, maxReports, reportlist)
+	}
 
 	return createdEventSubscription, nil
 }
 
 func HandleDeleteAMFEventSubscription(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.EeLog.Infoln("Handle Delete AMF Event Subscription")
+	logger.EeLog.Infow("Delete AMF Event Subscription received")
 
 	subscriptionID := request.Params["subscriptionId"]
 
@@ -235,12 +259,15 @@ func DeleteAMFEventSubscriptionProcedure(subscriptionID string) *models.ProblemD
 			ue.DeleteEventSubscription(subscriptionID)
 		}
 	}
+	notifier.mu.Lock()
 	amfSelf.DeleteEventSubscription(subscriptionID)
+	notifier.forget(subscriptionID)
+	notifier.mu.Unlock()
 	return nil
 }
 
 func HandleModifyAMFEventSubscription(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.EeLog.Infoln("Handle Modify AMF Event Subscription")
+	logger.EeLog.Infow("Modify AMF Event Subscription received")
 
 	subscriptionID := request.Params["subscriptionId"]
 	modifySubscriptionRequest := request.Body.(models.ModifySubscriptionRequest)
@@ -270,9 +297,22 @@ func ModifyAMFEventSubscriptionProcedure(
 		return nil, problemDetails
 	}
 
+	// The notifier reads the subscription's expiry and event list when it raises a report
+	// (event_notify.go); both are changed under its lock.
 	if modifySubscriptionRequest.ArrayOfAmfUpdateEventOptionItem != nil {
 		expiry0 := (*modifySubscriptionRequest.ArrayOfAmfUpdateEventOptionItem)[0].GetValue()
+		notifier.mu.Lock()
+		defer notifier.mu.Unlock()
 		contextSubscription.Expiry = &expiry0
+		// The representation answered below, and by later updates, carries the new expiry too
+		// (TS 29.518 §6.2.3.3.3.2): answering the old one made consumers renew again and again.
+		// A copy of the options, whose maxReports counter stays shared.
+		options := models.AmfEventMode{Trigger: models.AMFEVENTTRIGGER_ONE_TIME}
+		if current := contextSubscription.EventSubscription.Options; current != nil {
+			options = *current
+		}
+		options.Expiry = &expiry0
+		contextSubscription.EventSubscription.Options = &options
 	} else if modifySubscriptionRequest.ArrayOfAmfUpdateEventSubscriptionItem != nil {
 		subscription := &contextSubscription.EventSubscription
 		if !contextSubscription.IsAnyUe && !contextSubscription.IsGroupUe {
@@ -289,6 +329,8 @@ func ModifyAMFEventSubscriptionProcedure(
 			problemDetails := utils.ProblemDetailsMandatoryIeIncorrect("Invalid subscription patch path")
 			return nil, problemDetails
 		}
+		notifier.mu.Lock()
+		defer notifier.mu.Unlock()
 		lists := subscription.GetEventList()
 		eventlistLen := len(lists)
 

@@ -19,14 +19,14 @@ import (
 	"syscall"
 	"time"
 
-	nasLogger "github.com/Shiva-Marshall/Tossi-libs/nas/logger"
-	ngapLogger "github.com/Shiva-Marshall/Tossi-libs/ngap/logger"
-	openapiLogger "github.com/Shiva-Marshall/Tossi-libs/openapi/logger"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
-	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
-	"github.com/Shiva-Marshall/Tossi-libs/util/http2_util"
-	utilLogger "github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	nasLogger "github.com/TOSSI-Foundation/Tossi-libs/nas/logger"
+	ngapLogger "github.com/TOSSI-Foundation/Tossi-libs/ngap/logger"
+	openapiLogger "github.com/TOSSI-Foundation/Tossi-libs/openapi/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
+	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/http2_util"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/gin-contrib/cors"
 	"github.com/omec-project/amf/communication"
 	"github.com/omec-project/amf/consumer"
@@ -44,6 +44,7 @@ import (
 	ngap_service "github.com/omec-project/amf/ngap/service"
 	"github.com/omec-project/amf/oam"
 	"github.com/omec-project/amf/polling"
+	"github.com/omec-project/amf/producer"
 	"github.com/omec-project/amf/producer/callback"
 	"github.com/omec-project/amf/tracing"
 	"github.com/omec-project/amf/util"
@@ -83,7 +84,7 @@ func (amf *AMF) Initialize(ctx ctxt.Context, c *cli.Command) error {
 
 	absPath, err := filepath.Abs(config.cfg)
 	if err != nil {
-		logger.CfgLog.Errorln(err)
+		logger.CfgLog.Errorw("Initialize failed", "error", err)
 		return err
 	}
 
@@ -98,7 +99,7 @@ func (amf *AMF) Initialize(ctx ctxt.Context, c *cli.Command) error {
 		addr := fmt.Sprintf(":%d", factory.AmfConfig.Configuration.DebugProfilePort)
 		go func() {
 			if err := http.ListenAndServe(addr, nil); err != nil {
-				logger.InitLog.Errorln(err)
+				logger.InitLog.Errorw("Initialize failed", "error", err)
 			}
 		}()
 	}
@@ -115,7 +116,7 @@ func (amf *AMF) Initialize(ctx ctxt.Context, c *cli.Command) error {
 func (amf *AMF) setLogLevel() {
 	cfgLogger := factory.AmfConfig.Logger
 	if cfgLogger == nil {
-		logger.InitLog.Warnln("AMF config without log level setting")
+		logger.InitLog.Warnw("No log level in the configuration: using the default")
 		return
 	}
 
@@ -127,7 +128,7 @@ func (amf *AMF) setLogLevel() {
 }
 
 func (amf *AMF) Start() {
-	logger.InitLog.Infoln("server started")
+	logger.InitLog.Infow("Starting the NF services")
 	var err error
 
 	router := utilLogger.NewGinWithZap(logger.GinLog)
@@ -151,6 +152,7 @@ func (amf *AMF) Start() {
 			communication.AddService(router)
 		case models.SERVICENAME_NAMF_EVTS:
 			eventexposure.AddService(router)
+			producer.EnableEventNotify()
 		case models.SERVICENAME_NAMF_MT:
 			mt.AddService(router)
 		case models.SERVICENAME_NAMF_LOC:
@@ -163,7 +165,7 @@ func (amf *AMF) Start() {
 	go metrics.InitMetrics()
 
 	if err = metrics.InitialiseKafkaStream(factory.AmfConfig.Configuration); err != nil {
-		logger.InitLog.Errorf("initialise kafka stream failed, %v ", err.Error())
+		logger.InitLog.Errorw("Initialise kafka stream failed", "error", err)
 	}
 
 	self := amfContext.AMF_Self()
@@ -171,7 +173,7 @@ func (amf *AMF) Start() {
 	if self.EnableDbStore {
 		self.Drsm, err = util.InitDrsm()
 		if err != nil {
-			logger.InitLog.Errorf("initialise DRSM failed, %v", err.Error())
+			logger.InitLog.Errorw("Initialise DRSM failed", "error", err)
 		}
 
 		// Here, synchronously, rather than in a goroutine after the NGAP
@@ -189,7 +191,7 @@ func (amf *AMF) Start() {
 		// registration to withdraw. The graceful path exists for a failure
 		// after the AMF has started serving; this one cannot be.
 		if setupErr := amfContext.SetupAmfCollection(); setupErr != nil {
-			logger.InitLog.Fatalf("could not set up the AMF collection: %v", setupErr)
+			logger.InitLog.Fatalw("Could not set up the AMF collection", "error", setupErr)
 		}
 	}
 	ctx, cancelServices := ctxt.WithCancel(ctxt.Background())
@@ -203,15 +205,15 @@ func (amf *AMF) Start() {
 			Ratio:          *factory.AmfConfig.Configuration.Telemetry.Ratio,
 		})
 		if err != nil {
-			logger.InitLog.Fatalf("could not initialize tracer: %v", err)
+			logger.InitLog.Fatalw("Could not initialize tracer", "error", err)
 		}
-		logger.InitLog.Infoln("tracer initialized successfully")
+		logger.InitLog.Infow("Tracer initialized successfully")
 		defer func() {
 			err = tp.Shutdown(ctx)
 			if err != nil {
-				logger.InitLog.Errorf("failed to shutdown tracer: %v", err)
+				logger.InitLog.Errorw("Failed to shutdown tracer", "error", err)
 			} else {
-				logger.InitLog.Infoln("tracer shutdown successfully")
+				logger.InitLog.Infow("Tracer shutdown successfully")
 			}
 		}()
 	}
@@ -224,6 +226,10 @@ func (amf *AMF) Start() {
 		defer wg.Done()
 		polling.StartPollingService(ctx, factory.AmfConfig.Configuration.WebuiUri, registrationChan, contextUpdateChan)
 	}()
+	if factory.AmfConfig.Configuration.EnableNfLoadReport {
+		cpus := nfregistration.EnableLoadReport(factory.AmfConfig.Configuration.NfLoadCpus)
+		logger.InitLog.Infow("NF load is reported in the NRF heartbeat, as a percentage of the CPUs", "cpus", cpus)
+	}
 	go func() {
 		defer wg.Done()
 		nfregistration.StartNfRegistrationService(ctx, registrationChan)
@@ -239,9 +245,9 @@ func (amf *AMF) Start() {
 			case cfg := <-contextUpdateChan:
 				err = amfContext.UpdateAmfContext(self, cfg)
 				if err != nil {
-					logger.PollConfigLog.Errorf("AMF context update failed: %v", err)
+					logger.PollConfigLog.Errorw("AMF context update failed", "error", err)
 				} else {
-					logger.PollConfigLog.Debugln("AMF context updated from WebConsole config")
+					logger.PollConfigLog.Debugw("AMF context updated from the NMS configuration")
 				}
 			}
 		}
@@ -256,7 +262,7 @@ func (amf *AMF) Start() {
 	ngap_service.Run(self.NgapIpList, self.NgapPort, ngapHandler)
 
 	if self.EnableNrfCaching {
-		logger.InitLog.Infoln("enable NRF caching feature")
+		logger.InitLog.Infow("NRF discovery cache on")
 		nrfCache.InitNrfCaching(self.NrfCacheEvictionInterval*time.Second, consumer.SendNfDiscoveryToNrfCacheQuery)
 	}
 
@@ -278,12 +284,12 @@ func (amf *AMF) Start() {
 	server, err := http2_util.NewServer(addr, sslLog, router)
 
 	if server == nil {
-		logger.InitLog.Errorf("initialize HTTP server failed: %+v", err)
+		logger.InitLog.Errorw("Initialize HTTP server failed", "error", err)
 		return
 	}
 
 	if err != nil {
-		logger.InitLog.Warnf("initialize HTTP server: %+v", err)
+		logger.InitLog.Warnw("SBI server could not be set up", "error", err)
 	}
 
 	serverScheme := factory.AmfConfig.Configuration.Sbi.Scheme
@@ -293,18 +299,18 @@ func (amf *AMF) Start() {
 	case "https":
 		err = server.ListenAndServeTLS(self.PEM, self.Key)
 	default:
-		logger.InitLog.Fatalf("HTTP server setup failed: invalid server scheme %+v", serverScheme)
+		logger.InitLog.Fatalw("HTTP server setup failed: invalid server scheme", "server_scheme", utilLogger.Text(serverScheme))
 		return
 	}
 
 	if err != nil {
-		logger.InitLog.Fatalf("HTTP server setup failed: %+v", err)
+		logger.InitLog.Fatalw("HTTP server setup failed", "error", err)
 	}
 }
 
 // Used in AMF planned removal procedure
 func (amf *AMF) Terminate(cancelServices ctxt.CancelFunc, wg *sync.WaitGroup, tracerProvider *sdktrace.TracerProvider) {
-	logger.InitLog.Infoln("terminating AMF")
+	logger.InitLog.Infow("TossiCore AMF stopping")
 	amfSelf := amfContext.AMF_Self()
 
 	ctx := ctxt.Background()
@@ -315,7 +321,7 @@ func (amf *AMF) Terminate(cancelServices ctxt.CancelFunc, wg *sync.WaitGroup, tr
 	nfregistration.DeregisterNF(ctx)
 
 	// send AMF status indication to ran to notify ran that this AMF will be unavailable
-	logger.InitLog.Infoln("send AMF Status Indication to Notify RANs due to AMF terminating")
+	logger.InitLog.Infow("Send AMF Status Indication to Notify RANs due to AMF terminating")
 	unavailableGuamiList := ngap_message.BuildUnavailableGUAMIList(amfSelf.ServedGuamiList)
 	amfSelf.AmfRanPool.Range(func(key, value any) bool {
 		ran := value.(*amfContext.AmfRan)
@@ -329,14 +335,14 @@ func (amf *AMF) Terminate(cancelServices ctxt.CancelFunc, wg *sync.WaitGroup, tr
 
 	amfSelf.NfStatusSubscriptions.Range(func(nfInstanceId, v any) bool {
 		if subscriptionId, ok := amfSelf.NfStatusSubscriptions.Load(nfInstanceId); ok {
-			logger.InitLog.Debugf("SubscriptionId is %v", subscriptionId.(string))
+			logger.InitLog.Debugw("SubscriptionId is", "string", utilLogger.Lazy(subscriptionId.(string)))
 			problemDetails, err := consumer.SendRemoveSubscription(ctx, subscriptionId.(string))
 			if problemDetails != nil {
-				logger.InitLog.Errorf("remove NF Subscription Failed Problem[%+v]", problemDetails)
+				logger.InitLog.Errorw("Remove NF Subscription Failed Problem", "problem_details", utilLogger.Text(problemDetails))
 			} else if err != nil {
-				logger.InitLog.Errorf("remove NF Subscription Error[%+v]", err)
+				logger.InitLog.Errorw("Remove NF Subscription failed", "error", err)
 			} else {
-				logger.InitLog.Infoln("remove NF Subscription successful")
+				logger.InitLog.Infow("NF status subscription removed at the NRF")
 			}
 		}
 		return true
@@ -344,11 +350,11 @@ func (amf *AMF) Terminate(cancelServices ctxt.CancelFunc, wg *sync.WaitGroup, tr
 	if tracerProvider != nil {
 		err := tracerProvider.Shutdown(ctx)
 		if err != nil {
-			logger.InitLog.Errorf("failed to shutdown tracer: %v", err)
+			logger.InitLog.Errorw("Failed to shutdown tracer", "error", err)
 		} else {
-			logger.InitLog.Infoln("tracer shutdown successfully")
+			logger.InitLog.Infow("Tracer shutdown successfully")
 		}
 	}
 	wg.Wait()
-	logger.InitLog.Infoln("AMF terminated")
+	logger.InitLog.Infow("TossiCore AMF stopped")
 }

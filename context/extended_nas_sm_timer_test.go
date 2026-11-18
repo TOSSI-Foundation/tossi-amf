@@ -6,7 +6,7 @@ package context
 import (
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 )
 
 // TS 24.501 table 10.3.2 NOTE 5 names NR(MEO) and NR(GEO) and no other access. Table 10.3.1 says

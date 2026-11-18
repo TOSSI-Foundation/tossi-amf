@@ -8,9 +8,9 @@ package message
 import (
 	"encoding/hex"
 
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -117,8 +117,7 @@ func BuildIEMobilityRestrictionList(ue *context.AmfUe) ngapType.MobilityRestrict
 			for _, tac := range info.Tacs {
 				tacBytes, err := hex.DecodeString(tac)
 				if err != nil {
-					logger.NgapLog.Errorf(
-						"[Error] DecodeString tac error: %+v", err)
+					logger.NgapLog.Errorw("[Error] DecodeString tac failed", "error", err)
 				}
 				tacNgap := ngapType.TAC{}
 				tacNgap.Value = tacBytes
@@ -139,8 +138,7 @@ func BuildIEMobilityRestrictionList(ue *context.AmfUe) ngapType.MobilityRestrict
 			for _, tac := range area.Tacs {
 				tacBytes, err := hex.DecodeString(tac)
 				if err != nil {
-					logger.NgapLog.Errorf(
-						"[Error] DecodeString tac error: %+v", err)
+					logger.NgapLog.Errorw("[Error] DecodeString tac failed", "error", err)
 				}
 				tacNgap := ngapType.TAC{}
 				tacNgap.Value = tacBytes

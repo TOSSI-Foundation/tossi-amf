@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/util/mongoapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 )
 
 // supiField is the field every write to amf.data.amfState upserts on.

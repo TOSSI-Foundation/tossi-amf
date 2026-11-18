@@ -7,7 +7,7 @@ package context
 import (
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 )
 
 // models.Tai carries Nid as a pointer, so == compares pointer identity for it and two TAIs

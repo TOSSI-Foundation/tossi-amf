@@ -13,10 +13,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFManagement"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFManagement"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
 	amfContext "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/util"
@@ -140,14 +140,14 @@ var SendRegisterNFInstance = func(ctx context.Context, accessAndMobilityConfig [
 
 	switch res.StatusCode {
 	case http.StatusOK: // NFUpdate
-		logger.ConsumerLog.Debugln("AMF NF profile updated with complete replacement")
+		logger.ConsumerLog.Debugw("AMF NF profile updated with complete replacement")
 		return receivedNfProfile, "", nil
 	case http.StatusCreated: // NFRegister
 		resourceUri := res.Header.Get("Location")
 		resourceNrfUri = resourceUri[:strings.Index(resourceUri, "/nnrf-nfm/")]
 		retrieveNfInstanceId := resourceUri[strings.LastIndex(resourceUri, "/")+1:]
 		self.NfId = retrieveNfInstanceId
-		logger.ConsumerLog.Debugln("AMF NF profile registered to the NRF")
+		logger.ConsumerLog.Debugw("AMF NF profile registered to the NRF")
 		return receivedNfProfile, resourceNrfUri, nil
 	default:
 		return receivedNfProfile, "", openapi.ReportError("NRF returned unexpected status code %d", res.StatusCode)
@@ -155,7 +155,7 @@ var SendRegisterNFInstance = func(ctx context.Context, accessAndMobilityConfig [
 }
 
 var SendDeregisterNFInstance = func(ctx context.Context) error {
-	logger.ConsumerLog.Infoln("send Deregister NFInstance")
+	logger.ConsumerLog.Infow("Deregistering from the NRF")
 
 	amfSelf := amfContext.AMF_Self()
 
@@ -181,7 +181,7 @@ var SendDeregisterNFInstance = func(ctx context.Context) error {
 	// pod registers under the same id before this one stops. Leave that
 	// registration alone instead of deleting it.
 	if owner := registeredInstanceName(ctx, client, amfSelf.NfId); owner != "" && owner != localInstanceName() {
-		logger.ConsumerLog.Infof("NRF registration %s now belongs to %s, skipping deregistration", amfSelf.NfId, owner)
+		logger.ConsumerLog.Infow("NRF registration now belongs to, skipping deregistration", "nf_instance", amfSelf.NfId, "owner", owner)
 		return nil
 	}
 
@@ -210,7 +210,7 @@ func registeredInstanceName(ctx context.Context, client *Nnrf_NFManagement.APICl
 }
 
 var SendUpdateNFInstance = func(patchItem []models.PatchItem) (receivedNfProfile *models.NFProfile, problemDetails *models.ProblemDetails, err error) {
-	logger.ConsumerLog.Debugln("send Update NFInstance")
+	logger.ConsumerLog.Debugw("Send Update NFInstance")
 
 	amfSelf := amfContext.AMF_Self()
 	configuration := Nnrf_NFManagement.NewConfiguration()
@@ -246,7 +246,7 @@ var SendUpdateNFInstance = func(patchItem []models.PatchItem) (receivedNfProfile
 }
 
 var SendCreateSubscription = func(ctx context.Context, nrfUri string, nrfSubscriptionData models.SubscriptionData) (nrfSubData *models.SubscriptionData, problemDetails *models.ProblemDetails, err error) {
-	logger.ConsumerLog.Debugln("send Create Subscription")
+	logger.ConsumerLog.Debugw("Send Create Subscription")
 
 	ctx, span := tracer.Start(ctx, "HTTP POST nrf/subscriptions")
 	defer span.End()
@@ -277,12 +277,12 @@ var SendCreateSubscription = func(ctx context.Context, nrfUri string, nrfSubscri
 	if res != nil {
 		defer func() {
 			if resCloseErr := res.Body.Close(); resCloseErr != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription response cannot close: %+v", resCloseErr)
+				logger.ConsumerLog.Errorw("SendCreateSubscription response cannot close", "error", resCloseErr)
 			}
 		}()
 		// Logged for every error response now, not only for the ones the removed guard let through.
 		// The message was already true in both cases and the subscription failing is worth a line.
-		logger.ConsumerLog.Errorf("SendCreateSubscription received error response: %s", res.Status)
+		logger.ConsumerLog.Errorw("SendCreateSubscription received error response", "status", res.Status)
 		if problem, ok := openapi.ErrorModel[models.ProblemDetails](err); ok {
 			problemDetails = &problem
 		} else {
@@ -295,7 +295,7 @@ var SendCreateSubscription = func(ctx context.Context, nrfUri string, nrfSubscri
 }
 
 var SendRemoveSubscription = func(ctx context.Context, subscriptionId string) (problemDetails *models.ProblemDetails, err error) {
-	logger.ConsumerLog.Infoln("send Remove Subscription")
+	logger.ConsumerLog.Infow("Removing the NRF subscription")
 
 	amfSelf := amfContext.AMF_Self()
 

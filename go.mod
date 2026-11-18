@@ -22,7 +22,7 @@ require (
 	google.golang.org/protobuf v1.36.12
 )
 
-require github.com/Shiva-Marshall/Tossi-libs v0.0.0-20261022130834-3cc709c6dcf3
+require github.com/TOSSI-Foundation/Tossi-libs v0.0.0-20261022130834-3cc709c6dcf3
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
@@ -81,3 +81,5 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20260921155816-b14227669459 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459 // indirect
 )
+
+replace github.com/TOSSI-Foundation/Tossi-libs => ../../Tossi-libs

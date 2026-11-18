@@ -6,12 +6,13 @@
 package httpcallback
 
 import (
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer"
@@ -22,7 +23,7 @@ func HTTPAmPolicyControlUpdateNotifyUpdate(c *gin.Context) {
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CallbackLog.Errorf("Get Request Body error: %+v", err)
+		logger.CallbackLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -32,7 +33,7 @@ func HTTPAmPolicyControlUpdateNotifyUpdate(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CallbackLog.Errorln(problemDetail)
+		logger.CallbackLog.Errorw("AM policy control update notify update failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -44,7 +45,7 @@ func HTTPAmPolicyControlUpdateNotifyUpdate(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CallbackLog.Errorln(err)
+		logger.CallbackLog.Errorw("AM policy control update notify update failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -57,7 +58,7 @@ func HTTPAmPolicyControlUpdateNotifyTerminate(c *gin.Context) {
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CallbackLog.Errorf("Get Request Body error: %+v", err)
+		logger.CallbackLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -67,7 +68,7 @@ func HTTPAmPolicyControlUpdateNotifyTerminate(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CallbackLog.Errorln(problemDetail)
+		logger.CallbackLog.Errorw("AM policy control update notify terminate failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -79,7 +80,7 @@ func HTTPAmPolicyControlUpdateNotifyTerminate(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CallbackLog.Errorln(err)
+		logger.CallbackLog.Errorw("AM policy control update notify terminate failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {

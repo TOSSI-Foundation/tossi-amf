@@ -6,7 +6,7 @@
 package util
 
 import (
-	"github.com/Shiva-Marshall/Tossi-libs/util/drsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/drsm"
 	"github.com/omec-project/amf/logger"
 )
 
@@ -31,16 +31,16 @@ func MockDrsmInit() (drsm.DrsmInterface, error) {
 }
 
 func (d *MockDrsm) DeletePod(s string) {
-	logger.AppLog.Info("MockDeletePod")
+	logger.AppLog.Infow("MockDeletePod")
 }
 
 func (d *MockDrsm) AllocateInt32ID() (int32, error) {
-	logger.AppLog.Info("MockAllocate")
+	logger.AppLog.Infow("MockAllocate")
 	return 1, nil
 }
 
 func (d *MockDrsm) ReleaseInt32ID(id int32) error {
-	logger.AppLog.Info("MockRelease")
+	logger.AppLog.Infow("MockRelease")
 	return nil
 }
 

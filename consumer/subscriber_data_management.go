@@ -10,9 +10,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_SDM"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_SDM"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel"
@@ -53,7 +53,7 @@ func PutUpuAck(ctx context.Context, ue *amf_context.AmfUe, upuMacIue string) err
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("PutUpuAck response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("PutUpuAck response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -91,7 +91,7 @@ func SDMGetAmData(ctx context.Context, ue *amf_context.AmfUe) (problemDetails *m
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SDMGetAmData response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SDMGetAmData response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -147,7 +147,7 @@ func SDMGetSmfSelectData(ctx context.Context, ue *amf_context.AmfUe) (problemDet
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SDMGetSmfSelectData response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SDMGetSmfSelectData response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -197,7 +197,7 @@ func SDMGetUeContextInSmfData(ctx context.Context, ue *amf_context.AmfUe) (probl
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SDMGetUeContextInSmfData response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SDMGetUeContextInSmfData response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -254,7 +254,7 @@ func SDMSubscribe(ctx context.Context, ue *amf_context.AmfUe) (problemDetails *m
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SDMSubscribe response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SDMSubscribe response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -305,7 +305,7 @@ func SDMGetSliceSelectionSubscriptionData(ctx context.Context, ue *amf_context.A
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SDMGetSliceSelectionSubscriptionData response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SDMGetSliceSelectionSubscriptionData response body cannot close", "error", closeErr)
 			}
 		}()
 	}

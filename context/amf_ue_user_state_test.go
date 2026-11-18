@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 )
 
 // mutatedTac is the value a NAS or NGAP procedure writes after a reader has taken

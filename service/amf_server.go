@@ -8,10 +8,11 @@ package service
 import (
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net"
 	"os"
 
-	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
+	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
 	amfContext "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
@@ -32,9 +33,9 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 	go func() {
 		for {
 			msg1 := <-Amf2RanMsgChan
-			logger.GrpcLog.Infof("send Response message body from client (%s): Verbose - %s, MsgType %v GnbId: %v", msg1.AmfId, msg1.VerboseMsg, msg1.Msgtype, msg1.GnbId)
+			logger.GrpcLog.Infow("Send Response message body from client: Verbose - GnbId", "amf_id", msg1.AmfId, "verbose_msg", msg1.VerboseMsg, "msg_type", tossilog.Text(msg1.Msgtype), "gnb_id", tossilog.Text(msg1.GnbId))
 			if err := srv.Send(msg1); err != nil {
-				logger.GrpcLog.Errorln("error in sending response")
+				logger.GrpcLog.Errorw("Error in sending response")
 			}
 		}
 	}()
@@ -42,17 +43,17 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 	for {
 		req, err := srv.Recv() /* TODO : handle errors */
 		if err != nil {
-			logger.GrpcLog.Errorln("error in SCTPLB stream", err)
+			logger.GrpcLog.Errorw("Error in SCTPLB stream", "error", err)
 			break
 		} else {
-			logger.GrpcLog.Debugf("receive message body from client (%s): GnbIp: %v, GnbId: %v, Verbose - %s, MsgType %v", req.SctplbId, req.GnbIpAddr, req.GnbId, req.VerboseMsg, req.Msgtype)
+			logger.GrpcLog.Debugw("Receive message body from client, Verbose", "sctplb_id", req.SctplbId, "gnb_ip", tossilog.Lazy(req.GnbIpAddr), "gnb_id", tossilog.Lazy(req.GnbId), "verbose_msg", req.VerboseMsg, "msg_type", tossilog.Lazy(req.Msgtype))
 			switch req.Msgtype {
 			case tossiAmfServer.MsgType_INIT_MSG:
 				rsp := &tossiAmfServer.AmfMessage{}
 				rsp.VerboseMsg = "Hello From AMF Pod !"
 				rsp.Msgtype = tossiAmfServer.MsgType_INIT_MSG
 				rsp.AmfId = os.Getenv("HOSTNAME")
-				logger.GrpcLog.Debugf("send Response message body from client (%s): Verbose - %s, MsgType %v", rsp.AmfId, rsp.VerboseMsg, rsp.Msgtype)
+				logger.GrpcLog.Debugw("Send Response message body from client: Verbose", "amf_id", rsp.AmfId, "verbose_msg", rsp.VerboseMsg, "msg_type", tossilog.Lazy(rsp.Msgtype))
 				amfSelf := amfContext.AMF_Self()
 				var ran *amfContext.AmfRan
 				var ok bool
@@ -61,7 +62,7 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 					if req.GnbId != "" {
 						ran.GnbId = req.GnbId
 						ran.RanId = ran.ConvertGnbIdToRanId(ran.GnbId)
-						logger.GrpcLog.Debugf("RanID: %v for GnbId: %v", ran.RanID(), req.GnbId)
+						logger.GrpcLog.Debugw("RanID", "ran_id", tossilog.Lazy(ran.RanID()), "gnb_id", tossilog.Lazy(req.GnbId))
 						rsp.GnbId = req.GnbId
 
 						// send nf(gnb) status notification
@@ -75,17 +76,17 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 
 						if *factory.AmfConfig.Configuration.KafkaInfo.EnableKafka {
 							if err := metrics.StatWriter.PublishNfStatusEvent(gnbStatus); err != nil {
-								logger.GrpcLog.Errorf("error publishing NfStatusEvent: %v", err)
+								logger.GrpcLog.Errorw("Error publishing NfStatusEvent", "nf_status_event", err)
 							}
 						}
 					}
 				}
 				ran.Amf2RanMsgChan = Amf2RanMsgChan
 				if err := srv.Send(rsp); err != nil {
-					logger.GrpcLog.Errorln("error in sending response")
+					logger.GrpcLog.Errorw("Error in sending response")
 				}
 			case tossiAmfServer.MsgType_GNB_DISC:
-				logger.GrpcLog.Infoln("gNB disconnected")
+				logger.GrpcLog.Infow("GNB disconnected")
 				ngap.HandleSCTPNotificationLb(req.GnbId)
 				// send nf(gnb) status notification
 				gnbStatus := mi.MetricEvent{
@@ -97,11 +98,11 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 				}
 				if *factory.AmfConfig.Configuration.KafkaInfo.EnableKafka {
 					if err := metrics.StatWriter.PublishNfStatusEvent(gnbStatus); err != nil {
-						logger.GrpcLog.Errorf("error publishing NfStatusEvent: %v", err)
+						logger.GrpcLog.Errorw("Error publishing NfStatusEvent", "nf_status_event", err)
 					}
 				}
 			case tossiAmfServer.MsgType_GNB_CONN:
-				logger.GrpcLog.Infoln("new gNB Connected")
+				logger.GrpcLog.Infow("New gNB Connected")
 				// send nf(gnb) status notification
 				gnbStatus := mi.MetricEvent{
 					EventType: mi.CNfStatusEvt,
@@ -112,7 +113,7 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 				}
 				if *factory.AmfConfig.Configuration.KafkaInfo.EnableKafka {
 					if err := metrics.StatWriter.PublishNfStatusEvent(gnbStatus); err != nil {
-						logger.GrpcLog.Errorf("error publishing NfStatusEvent: %v", err)
+						logger.GrpcLog.Errorw("Error publishing NfStatusEvent", "nf_status_event", err)
 					}
 				}
 			default:
@@ -125,11 +126,11 @@ func (s *Server) HandleMessage(srv tossiAmfServer.NgapService_HandleMessageServe
 
 func StartGrpcServer(ctx context.Context, port int) {
 	endpt := fmt.Sprintf(":%d", port)
-	logger.GrpcLog.Infof("AMF gRPC server is starting on port %s", endpt)
+	logger.GrpcLog.Infow("AMF gRPC server is starting on port", "endpt", endpt)
 	lisCfg := net.ListenConfig{}
 	lis, err := lisCfg.Listen(ctx, "tcp", endpt)
 	if err != nil {
-		logger.GrpcLog.Errorf("failed to listen: %v", err)
+		logger.GrpcLog.Errorw("Failed to listen", "error", err)
 	}
 
 	s := Server{}
@@ -139,6 +140,6 @@ func StartGrpcServer(ctx context.Context, port int) {
 	tossiAmfServer.RegisterNgapServiceServer(grpcServer, &s)
 
 	if err := grpcServer.Serve(lis); err != nil {
-		logger.GrpcLog.Errorf("failed to serve: %v", err)
+		logger.GrpcLog.Errorw("Failed to serve", "error", err)
 	}
 }

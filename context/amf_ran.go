@@ -9,14 +9,15 @@ package context
 
 import (
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net"
 	"strings"
 	"sync"
 
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
@@ -118,12 +119,12 @@ func (ran *AmfRan) Remove() {
 	}
 	if *factory.AmfConfig.Configuration.KafkaInfo.EnableKafka {
 		if err := metrics.StatWriter.PublishNfStatusEvent(gnbStatus); err != nil {
-			ran.Log.Errorf("could not publish NfStatusEvent: %v", err)
+			ran.Log.Errorw("Could not publish NfStatusEvent", "nf_status_event", err)
 		}
 	}
 
 	ran.markRemoved()
-	ran.Log.Infof("remove RAN Context[ID: %+v]", ran.RanID())
+	ran.Log.Infow("Remove RAN Context[ID]", "ran", tossilog.Text(ran.RanID()))
 	ran.RemoveAllUeInRan()
 	if AMF_Self().EnableSctpLb {
 		if ran.GnbId != "" {
@@ -139,13 +140,13 @@ func (ran *AmfRan) NewRanUe(ranUeNgapID int64) (*RanUe, error) {
 	self := AMF_Self()
 	amfUeNgapID, err := self.AllocateAmfUeNgapID()
 	if err != nil {
-		ran.Log.Errorln("alloc Amf ue ngap id failed", err)
+		ran.Log.Errorw("Alloc Amf ue ngap id failed", "error", err)
 		return nil, fmt.Errorf("allocate AMF UE NGAP ID error: %+v", err)
 	}
 	ranUe.AmfUeNgapId = amfUeNgapID
 	ranUe.RanUeNgapId = ranUeNgapID
 	ranUe.Ran = ran
-	ranUe.Log = ran.Log.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
+	ranUe.Log = ran.Log.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
 	ran.ranStateMu.Lock()
 	ran.RanUeList[ranUeNgapID] = &ranUe
 	ran.ranStateMu.Unlock()
@@ -163,7 +164,7 @@ func (ran *AmfRan) RemoveAllUeInRan() {
 	ran.ranStateMu.RUnlock()
 	for _, ranUe := range ranUes {
 		if err := ranUe.Remove(); err != nil {
-			logger.ContextLog.Errorf("Remove RanUe error: %v", err)
+			logger.ContextLog.Errorw("Remove RanUe failed", "error", err)
 		}
 	}
 }
@@ -357,8 +358,7 @@ func (ran *AmfRan) SetRanStats(state string) {
 	defer ran.statsMu.Unlock()
 
 	if ran.removed {
-		logger.ContextLog.Debugf("RAN %q was removed, dropping stale %q publication on gnb_session_profile",
-			ran.RanID(), state)
+		logger.ContextLog.Debugw("RAN was removed, dropping stale publication on gnb_session_profile", "ran", ran.RanID(), "state", state)
 		return
 	}
 
@@ -373,8 +373,7 @@ func (ran *AmfRan) SetRanStats(state string) {
 		// Writing both series means the state has to be one of the two the gauge
 		// describes. Treating anything else as disconnected would record a state nobody
 		// asked for, which is the same class of quiet wrongness as the stale series.
-		logger.ContextLog.Warnf("RAN %q state %q is not recorded on gnb_session_profile",
-			ran.RanID(), state)
+		logger.ContextLog.Warnw("RAN state is not recorded on gnb_session_profile", "ran", ran.RanID(), "state", state)
 		return
 	}
 

@@ -19,13 +19,14 @@ package communication
 import (
 	"bytes"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer"
@@ -40,20 +41,20 @@ var (
 // Namf_Communication CancelRelocateUEContext service Operation
 func HTTPCancelRelocateUEContext(c *gin.Context) {
 	detail := "Handle Post /ue-contexts/:ueContextId/cancel-relocate is not implemented"
-	logger.CommLog.Warnln(detail)
+	logger.CommLog.Warnw("Cancel relocate UE context failed", "detail", tossilog.Text(detail))
 	writeNotImplementedProblem(c, detail)
 }
 
 // Put /ue-contexts/:ueContextId
 // Namf_Communication CreateUEContext service Operation
 func HTTPCreateUEContext(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Put /ue-contexts/:ueContextId")
+	logger.CommLog.Infow("Request received", "route", "PUT /ue-contexts/:ueContextId")
 	var createUeContextRequest models.CreateUEContextRequest
 	createUeContextRequest.JsonData = models.NewUeContextCreateDataWithDefaults()
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CommLog.Errorf("Get Request Body error: %+v", err)
+		logger.CommLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -73,7 +74,7 @@ func HTTPCreateUEContext(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CommLog.Errorln(problemDetail)
+		logger.CommLog.Errorw("Create UE context failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -86,7 +87,7 @@ func HTTPCreateUEContext(c *gin.Context) {
 		responseBody := new(bytes.Buffer)
 		contentType, err := openapi.MultipartEncode(rsp.Body, responseBody)
 		if err != nil {
-			logger.CommLog.Errorln(err)
+			logger.CommLog.Errorw("Create UE context failed", "error", err)
 			problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 			c.JSON(http.StatusInternalServerError, problemDetails)
 		} else {
@@ -95,7 +96,7 @@ func HTTPCreateUEContext(c *gin.Context) {
 	} else {
 		responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 		if err != nil {
-			logger.CommLog.Errorln(err)
+			logger.CommLog.Errorw("Create UE context failed", "error", err)
 			problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 			c.JSON(http.StatusInternalServerError, problemDetails)
 		} else {
@@ -107,13 +108,13 @@ func HTTPCreateUEContext(c *gin.Context) {
 // Post /ue-contexts/:ueContextId/assign-ebi
 // Namf_Communication EBI Assignment service Operation
 func HTTPEBIAssignment(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Post /ue-contexts/:ueContextId/assign-ebi")
+	logger.CommLog.Infow("Request received", "route", "POST /ue-contexts/:ueContextId/assign-ebi")
 	var assignEbiData models.AssignEbiData
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
-		logger.CommLog.Errorf("Get Request Body error: %+v", err)
+		logger.CommLog.Errorw("Get Request Body failed", "error", err)
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
 	}
@@ -122,7 +123,7 @@ func HTTPEBIAssignment(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CommLog.Errorln(problemDetail)
+		logger.CommLog.Errorw("EBI assignment failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -133,7 +134,7 @@ func HTTPEBIAssignment(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CommLog.Errorln(err)
+		logger.CommLog.Errorw("EBI assignment failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -144,12 +145,12 @@ func HTTPEBIAssignment(c *gin.Context) {
 // Post /ue-contexts/:ueContextId/transfer-update
 // Namf_Communication RegistrationStatusUpdate service Operation
 func HTTPRegistrationStatusUpdate(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Post /ue-contexts/:ueContextId/transfer-update")
+	logger.CommLog.Infow("Request received", "route", "POST /ue-contexts/:ueContextId/transfer-update")
 	var ueRegStatusUpdateReqData models.UeRegStatusUpdateReqData
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CommLog.Errorf("Get Request Body error: %+v", err)
+		logger.CommLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -159,7 +160,7 @@ func HTTPRegistrationStatusUpdate(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CommLog.Errorln(problemDetail)
+		logger.CommLog.Errorw("Registration status update failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -170,7 +171,7 @@ func HTTPRegistrationStatusUpdate(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CommLog.Errorln(err)
+		logger.CommLog.Errorw("Registration status update failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -181,12 +182,12 @@ func HTTPRegistrationStatusUpdate(c *gin.Context) {
 // Post /ue-contexts/:ueContextId/release
 // Namf_Communication ReleaseUEContext service Operation
 func HTTPReleaseUEContext(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Post /ue-contexts/:ueContextId/release")
+	logger.CommLog.Infow("Request received", "route", "POST /ue-contexts/:ueContextId/release")
 	var ueContextRelease models.UEContextRelease
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CommLog.Errorf("Get Request Body error: %+v", err)
+		logger.CommLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -196,7 +197,7 @@ func HTTPReleaseUEContext(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CommLog.Errorln(problemDetail)
+		logger.CommLog.Errorw("Release UE context failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -207,7 +208,7 @@ func HTTPReleaseUEContext(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CommLog.Errorln(err)
+		logger.CommLog.Errorw("Release UE context failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {
@@ -219,20 +220,20 @@ func HTTPReleaseUEContext(c *gin.Context) {
 // Namf_Communication RelocateUEContext service Operation
 func HTTPRelocateUEContext(c *gin.Context) {
 	detail := "Handle Post /ue-contexts/:ueContextId/relocate is not implemented"
-	logger.CommLog.Warnln(detail)
+	logger.CommLog.Warnw("Relocate UE context failed", "detail", tossilog.Text(detail))
 	writeNotImplementedProblem(c, detail)
 }
 
 // Post /ue-contexts/:ueContextId/transfer
 // Namf_Communication UEContextTransfer service Operation
 func HTTPUEContextTransfer(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Post /ue-contexts/:ueContextId/transfer")
+	logger.CommLog.Infow("Request received", "route", "POST /ue-contexts/:ueContextId/transfer")
 	var ueContextTransferRequest models.UEContextTransferRequest
 	ueContextTransferRequest.JsonData = models.NewUeContextTransferReqDataWithDefaults()
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CommLog.Errorf("Get Request Body error: %+v", err)
+		logger.CommLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -250,7 +251,7 @@ func HTTPUEContextTransfer(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CommLog.Errorln(problemDetail)
+		logger.CommLog.Errorw("UE context transfer failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -263,7 +264,7 @@ func HTTPUEContextTransfer(c *gin.Context) {
 		responseBody := new(bytes.Buffer)
 		contentType, err := openapi.MultipartEncode(rsp.Body, responseBody)
 		if err != nil {
-			logger.CommLog.Errorln(err)
+			logger.CommLog.Errorw("UE context transfer failed", "error", err)
 			problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 			c.JSON(http.StatusInternalServerError, problemDetails)
 		} else {
@@ -272,7 +273,7 @@ func HTTPUEContextTransfer(c *gin.Context) {
 	} else {
 		responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 		if err != nil {
-			logger.CommLog.Errorln(err)
+			logger.CommLog.Errorw("UE context transfer failed", "error", err)
 			problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 			c.JSON(http.StatusInternalServerError, problemDetails)
 		} else {

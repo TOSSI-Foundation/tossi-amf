@@ -10,14 +10,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/url"
 	"os"
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/idgenerator"
-	"github.com/Shiva-Marshall/Tossi-libs/util/mongoapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/idgenerator"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 	"github.com/bytedance/sonic"
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
@@ -66,7 +67,7 @@ func startDBWriteWorkers() {
 			go func() {
 				for op := range dbWriteCh {
 					if _, postErr := mongoapi.CommonDBClient.RestfulAPIPost(AmfUeDataColl, op.filter, op.data); postErr != nil {
-						logger.DataRepoLog.Warnln(postErr)
+						logger.DataRepoLog.Warnw("Start DB write workers failed", "error", postErr)
 					}
 				}
 			}()
@@ -99,7 +100,7 @@ func AllocateUniqueID(generator **idgenerator.IDGenerator, idName string) (int64
 		if !datastoreReady() {
 			return -1, errors.New("no connection to MongoDB, so no id range could be claimed")
 		}
-		logger.DataRepoLog.Infof("generator null. fetch offset from db")
+		logger.DataRepoLog.Infow("Generator null. fetch offset from db")
 		val := mongoapi.CommonDBClient.GetUniqueIdentity(idName)
 		// Mongodb returns value starting from 1.
 		// Limiting users to 8192(2^13) per instance.
@@ -113,7 +114,7 @@ func AllocateUniqueID(generator **idgenerator.IDGenerator, idName string) (int64
 
 	val, err := (*generator).Allocate()
 	if err != nil {
-		logger.DataRepoLog.Warnf("Max IDs generated for Instance")
+		logger.DataRepoLog.Warnw("Max IDs generated for Instance")
 		return -1, err
 	}
 
@@ -166,7 +167,7 @@ func SetupAmfCollection() error {
 		mongoDbUrl = factory.AmfConfig.Configuration.Mongodb.Url
 	}
 
-	logger.DataRepoLog.Infof("MongoDbName: %v, Url: %v", factory.AmfConfig.Configuration.AmfDBName, redactedMongoURL(mongoDbUrl))
+	logger.DataRepoLog.Infow("MongoDbName, Url", "mongo_db_name", tossilog.Text(factory.AmfConfig.Configuration.AmfDBName), "redacted_mongo_url", tossilog.Text(redactedMongoURL(mongoDbUrl)))
 
 	if Namespace != "" {
 		AmfUeDataColl = Namespace + "." + AmfUeDataColl
@@ -185,11 +186,11 @@ func SetupAmfCollection() error {
 		// before any of the reporting below could run.
 		client, isMongo := mongoapi.CommonDBClient.(*mongoapi.MongoClient)
 		if isMongo && client.Client != nil {
-			logger.DataRepoLog.Infoln("successfully connected to Mongodb")
+			logger.DataRepoLog.Infow("Successfully connected to Mongodb")
 			connected = true
 			break
 		}
-		logger.DataRepoLog.Errorf("mongoDb connection failed, attempt %d of %d", attempt, mongoConnectAttempts)
+		logger.DataRepoLog.Errorw("MongoDb connection failed", "attempt", attempt, "mongo_connect_attempts", mongoConnectAttempts)
 	}
 	if !connected {
 		// Without the URL: it is a connection string, and one carrying
@@ -347,7 +348,7 @@ func ensureIndexes(ctx context.Context, specs []mongoapi.IndexSpec) error {
 			return fmt.Errorf("could not ensure index %q on collection %q: %w",
 				spec.Name, AmfUeDataColl, err)
 		}
-		logger.DataRepoLog.Infof("index %q is present on collection %q", spec.Name, AmfUeDataColl)
+		logger.DataRepoLog.Infow("Index is present on collection", "name", spec.Name, "amf_ue_data_coll", AmfUeDataColl)
 	}
 	return nil
 }
@@ -366,8 +367,7 @@ func ensureIndexWithRetry(ctx context.Context, spec mongoapi.IndexSpec) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("gave up after %d attempts: %w (last error: %v)", attempt, ctxErr, err)
 		}
-		logger.DataRepoLog.Warnf("attempt %d to ensure index %q on collection %q failed, retrying in %s: %v",
-			attempt, spec.Name, AmfUeDataColl, backoff, err)
+		logger.DataRepoLog.Warnw("Attempt to ensure index on collection failed, retrying", "attempt", attempt, "name", spec.Name, "amf_ue_data_coll", AmfUeDataColl, "backoff", backoff, "error", err)
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("gave up after %d attempts: %w (last error: %v)", attempt, ctx.Err(), err)
@@ -392,11 +392,11 @@ func ToBsonM(data *AmfUe) (ret bson.M) {
 	enc := sonic.ConfigDefault.NewEncoder(buf)
 	if err := enc.Encode(data); err != nil {
 		amfJSONBufPool.Put(buf)
-		logger.DataRepoLog.Errorf("amfue marshal error: %v", err)
+		logger.DataRepoLog.Errorw("Amfue marshal failed", "error", err)
 		return
 	}
 	if err := sonic.Unmarshal(buf.Bytes(), &ret); err != nil {
-		logger.DataRepoLog.Errorf("amfue unmarshal error: %v", err)
+		logger.DataRepoLog.Errorw("Amfue unmarshal failed", "error", err)
 	}
 	amfJSONBufPool.Put(buf)
 	return
@@ -417,7 +417,7 @@ func StoreContextInDB(ue *AmfUe) {
 	case dbWriteCh <- dbWriteOp{filter: filter, data: amfUeBsonA}:
 	default:
 		metrics.IncrementDbWriteDropped()
-		logger.DataRepoLog.Warnf("DB write queue full, dropping store for supi=%s", ue.GetSupi())
+		logger.DataRepoLog.Warnw("DB write queue full, dropping store", "supi", ue.GetSupi())
 	}
 }
 
@@ -431,7 +431,7 @@ func DeleteContextFromDB(ue *AmfUe) {
 
 		delErr := mongoapi.CommonDBClient.RestfulAPIDeleteOne(AmfUeDataColl, filter)
 		if delErr != nil {
-			logger.DataRepoLog.Warnln(delErr)
+			logger.DataRepoLog.Warnw("Delete context from DB failed", "error", delErr)
 		}
 	}
 }
@@ -480,7 +480,7 @@ func dropEmptyEnumValues(value any) {
 // and nothing serves ahead of it.
 func datastoreReady() bool {
 	if mongoapi.CommonDBClient == nil {
-		logger.DataRepoLog.Warnln("no connection to MongoDB yet, skipping the datastore")
+		logger.DataRepoLog.Warnw("No connection to MongoDB yet, skipping the datastore")
 		return false
 	}
 	return true
@@ -494,7 +494,7 @@ func DbFetch(collName string, filter bson.M) *AmfUe {
 	ue.init()
 	result, getOneErr := mongoapi.CommonDBClient.RestfulAPIGetOne(collName, filter)
 	if getOneErr != nil {
-		logger.DataRepoLog.Warnln(getOneErr)
+		logger.DataRepoLog.Warnw("DB fetch failed", "error", getOneErr)
 	}
 
 	if len(result) == 0 {
@@ -517,13 +517,12 @@ func DbFetch(collName string, filter bson.M) *AmfUe {
 			// Not the same thing as an absent document, and conflating them is what
 			// hid this for months: the context is there and unreadable, which is a
 			// fault to fix rather than a subscriber to go looking for.
-			logger.DataRepoLog.Errorf("stored UE context exists but could not be decoded: %v", err)
+			logger.DataRepoLog.Errorw("Stored UE context exists but could not be decoded", "error", err)
 
 			return nil
 		}
 
-		logger.DataRepoLog.Warnf("read a stored UE context that a strict decode refused (%v); "+
-			"empty values were dropped", strictErr)
+		logger.DataRepoLog.Warnw("Read a stored UE context that a strict decode refused; empty values were dropped", "error", strictErr)
 	}
 
 	dbMutex.Lock()
@@ -536,17 +535,17 @@ func DbFetch(collName string, filter bson.M) *AmfUe {
 	if ranUe == nil {
 		// A stored document without a 3GPP RanUe would otherwise be dereferenced below.
 		// Callers already handle a nil return from this function.
-		logger.DataRepoLog.Errorln("amfue restored without a 3GPP RanUe, discarding it")
+		logger.DataRepoLog.Errorw("Amfue restored without a 3GPP RanUe, discarding it")
 
 		return nil
 	}
 
 	ranUe.SetAmfUe(ue)
 	ue.EventChannel = nil
-	ue.NASLog = logger.NasLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
-	ue.GmmLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
-	ue.TxLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
-	ue.ProducerLog = logger.ProducerLog.With(logger.FieldSupi, fmt.Sprintf("SUPI:%s", ue.Supi))
+	ue.NASLog = logger.NasLog.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
+	ue.GmmLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
+	ue.TxLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
+	ue.ProducerLog = logger.ProducerLog.With(logger.FieldSupi, ue.Supi)
 	ue.AmfInstanceName = os.Getenv("HOSTNAME")
 	ue.AmfInstanceIp = os.Getenv("POD_IP")
 
@@ -560,7 +559,7 @@ func DbFetch(collName string, filter bson.M) *AmfUe {
 	AMF_Self().RanUePool.Store(ranUe.AmfUeNgapId, ranUe)
 	AMF_Self().UePool.Store(ue.Supi, ue)
 
-	ue.TxLog.Debugln("amfue fetched")
+	ue.TxLog.Debugw("Amfue fetched")
 	return ue
 }
 
@@ -571,7 +570,7 @@ func DbFetchRanUeByRanUeNgapID(ranUeNgapID int64, ran *AmfRan) *RanUe {
 
 	ue := DbFetch(AmfUeDataColl, filter)
 	if ue == nil {
-		logger.DataRepoLog.Debugln("DbFetchRanUeByRanUeNgapID: no document found for ranUeNgapID", ranUeNgapID)
+		logger.DataRepoLog.Debugw("DbFetchRanUeByRanUeNgapID: no document found for ranUeNgapID", "ran_ue_ngap_id", tossilog.Lazy(ranUeNgapID))
 		return nil
 	}
 
@@ -605,7 +604,7 @@ func DbFetchRanUeByAmfUeNgapID(amfUeNgapID int64) *RanUe {
 	filter["customFieldsAmfUe.amfUeNgapId"] = amfUeNgapID
 	ue := DbFetch(AmfUeDataColl, filter)
 	if ue == nil {
-		logger.DataRepoLog.Errorln("DbFetchRanUeByAmfUeNgapID: no document found for amfUeNgapID ", amfUeNgapID)
+		logger.DataRepoLog.Errorw("DbFetchRanUeByAmfUeNgapID: no document found for amfUeNgapID", "amf_ue_ngap_id", tossilog.Text(amfUeNgapID))
 		return nil
 	}
 
@@ -628,7 +627,7 @@ func DbFetchUeByGuti(guti string) (ue *AmfUe, ok bool) {
 
 	ue = DbFetch(AmfUeDataColl, filter)
 	if ue == nil {
-		logger.DataRepoLog.Warnln("FindByGuti: no document found for guti", guti)
+		logger.DataRepoLog.Warnw("FindByGuti: no document found for guti", "guti", tossilog.Text(guti))
 		return nil, false
 	} else {
 		ok = true
@@ -638,7 +637,7 @@ func DbFetchUeByGuti(guti string) (ue *AmfUe, ok bool) {
 	// fetched AmfUe. If so, then return the same.
 	// else return newly fetched AmfUe and store in context
 	if amfUe, ret := self.AmfUeFindByGutiLocal(guti); ret {
-		logger.DataRepoLog.Infoln("FindByGuti: found by local", guti)
+		logger.DataRepoLog.Infow("FindByGuti: found by local", "guti", tossilog.Text(guti))
 		ue = amfUe
 		ok = ret
 	}
@@ -653,7 +652,7 @@ func DbFetchUeBySupi(supi string) (ue *AmfUe, ok bool) {
 
 	ue = DbFetch(AmfUeDataColl, filter)
 	if ue == nil {
-		logger.DataRepoLog.Warnln("FindBySupi: no document found for supi", supi)
+		logger.DataRepoLog.Warnw("FindBySupi: no document found for supi", "supi", tossilog.Text(supi))
 		return nil, false
 	} else {
 		ok = true
@@ -662,7 +661,7 @@ func DbFetchUeBySupi(supi string) (ue *AmfUe, ok bool) {
 	// fetched AmfUe. If so, then return the same.
 	// else return newly fetched AmfUe and store in context
 	if amfUe, ret := self.AmfUeFindBySupiLocal(supi); ret {
-		logger.DataRepoLog.Infoln("FindBySupi: found by local", supi)
+		logger.DataRepoLog.Infow("FindBySupi: found by local", "supi", tossilog.Text(supi))
 		ue = amfUe
 		ok = ret
 	}
@@ -678,7 +677,7 @@ func DbFetchAllEntries() (ueList []*AmfUe) {
 	filter := bson.M{}
 	results, getManyErr := mongoapi.CommonDBClient.RestfulAPIGetMany(AmfUeDataColl, filter)
 	if getManyErr != nil {
-		logger.DataRepoLog.Warnln(getManyErr)
+		logger.DataRepoLog.Warnw("DB fetch all entries failed", "error", getManyErr)
 	}
 
 	for _, val := range results {
@@ -686,7 +685,7 @@ func DbFetchAllEntries() (ueList []*AmfUe) {
 		ue.init()
 		err := sonic.Unmarshal(mapToByte(val), ue)
 		if err != nil {
-			logger.DataRepoLog.Errorf("amfue unmarshal error: %v", err)
+			logger.DataRepoLog.Errorw("Amfue unmarshal failed", "error", err)
 			return nil
 		}
 		ueList = append(ueList, ue)

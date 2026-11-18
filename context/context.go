@@ -9,6 +9,7 @@ package context
 
 import (
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math"
 	"net"
 	"reflect"
@@ -18,10 +19,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
-	"github.com/Shiva-Marshall/Tossi-libs/util/drsm"
-	"github.com/Shiva-Marshall/Tossi-libs/util/idgenerator"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/drsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/idgenerator"
 	"github.com/bytedance/sonic"
 	"github.com/omec-project/amf/factory"
 	"github.com/omec-project/amf/logger"
@@ -37,7 +38,6 @@ var (
 
 func init() {
 	AMF_Self().LadnPool = make(map[string]*LADN)
-	AMF_Self().EventSubscriptionIDGenerator = idgenerator.NewGenerator(1, math.MaxInt32)
 	AMF_Self().Name = "amf"
 	AMF_Self().UriScheme = models.URISCHEME_HTTPS
 	AMF_Self().RelativeCapacity = 0xff
@@ -55,7 +55,6 @@ func init() {
 type AMFContext struct {
 	Rcvd                            bool
 	Drsm                            drsm.DrsmInterface
-	EventSubscriptionIDGenerator    *idgenerator.IDGenerator
 	EventSubscriptions              sync.Map
 	UePool                          sync.Map         // map[supi]*AmfUe
 	RanUePool                       sync.Map         // map[AmfUeNgapID]*RanUe
@@ -124,10 +123,10 @@ func (context *AMFContext) TmsiAllocate() int32 {
 		val = int32(tmp)
 	}
 	if err != nil {
-		logger.ContextLog.Errorf("Allocate TMSI error: %+v", err)
+		logger.ContextLog.Errorw("Allocate TMSI failed", "error", err)
 		return -1
 	}
-	logger.ContextLog.Infof("Allocate TMSI : %v", val)
+	logger.ContextLog.Infow("Allocate TMSI", "tmsi", tossilog.Text(val))
 	return val
 }
 
@@ -142,11 +141,11 @@ func (context *AMFContext) AllocateAmfUeNgapID() (int64, error) {
 		val, err = AllocateUniqueID(&amfUeNGAPIDGenerator, "amfUeNgapID")
 	}
 	if err != nil {
-		logger.ContextLog.Errorf("Allocate NgapID error: %+v", err)
+		logger.ContextLog.Errorw("Allocate NgapID failed", "error", err)
 		return -1, err
 	}
 
-	logger.ContextLog.Infof("Allocate AmfUeNgapID : %v", val)
+	logger.ContextLog.Infow("Allocate AmfUeNgapID", "amf_ue_ngap_id", tossilog.Text(val))
 	return val, nil
 }
 
@@ -170,7 +169,7 @@ func (context *AMFContext) ReAllocateGutiToUe(ue *AmfUe) {
 		tmsiGenerator.FreeID(int64(oldTmsi))
 	}
 	if err != nil {
-		logger.ContextLog.Errorf("Error releasing tmsi: %v", err)
+		logger.ContextLog.Errorw("Error releasing tmsi", "error", err)
 	}
 	tmsi := context.TmsiAllocate()
 	ue.SetTmsi(tmsi)
@@ -194,10 +193,10 @@ func (context *AMFContext) AllocateRegistrationArea(ue *AmfUe, anType models.Acc
 	for i := range taiList {
 		tmp, err := strconv.ParseUint(taiList[i].Tac, 10, 32)
 		if err != nil {
-			logger.ContextLog.Errorf("Could not convert TAC to int: %v", err)
+			logger.ContextLog.Errorw("Could not convert TAC to int", "error", err)
 		}
 		taiList[i].Tac = fmt.Sprintf("%06x", tmp)
-		logger.ContextLog.Infof("Supported Tai List in AMF Plmn: %v, Tac: %v", taiList[i].PlmnId, taiList[i].Tac)
+		logger.ContextLog.Infow("Supported Tai List in AMF Plmn", "plmn", tossilog.Text(taiList[i].PlmnId), "tac", tossilog.Text(taiList[i].Tac))
 	}
 	for _, supportTai := range taiList {
 		if reflect.DeepEqual(supportTai, ue.Tai) {
@@ -218,7 +217,7 @@ func (context *AMFContext) NewAMFStatusSubscription(subscriptionData models.Subs
 		id = int32(tmp)
 	}
 	if err != nil {
-		logger.ContextLog.Errorf("Allocate subscriptionID error: %+v", err)
+		logger.ContextLog.Errorw("Allocate subscriptionID failed", "error", err)
 		return ""
 	}
 
@@ -240,7 +239,7 @@ func (context *AMFContext) FindAMFStatusSubscription(subscriptionID string) (*mo
 func (context *AMFContext) DeleteAMFStatusSubscription(subscriptionID string) {
 	context.AMFStatusSubscriptions.Delete(subscriptionID)
 	if id, err := strconv.ParseInt(subscriptionID, 10, 64); err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Delete AMF status subscription failed", "error", err)
 	} else {
 		if context.EnableDbStore {
 			err = context.Drsm.ReleaseInt32ID(int32(id))
@@ -248,7 +247,7 @@ func (context *AMFContext) DeleteAMFStatusSubscription(subscriptionID string) {
 			amfStatusSubscriptionIDGenerator.FreeID(id)
 		}
 		if err != nil {
-			logger.ContextLog.Error(err)
+			logger.ContextLog.Errorw("Delete AMF status subscription failed", "error", err)
 		}
 	}
 }
@@ -267,16 +266,11 @@ func (context *AMFContext) FindEventSubscription(subscriptionID string) (*AMFCon
 
 func (context *AMFContext) DeleteEventSubscription(subscriptionID string) {
 	context.EventSubscriptions.Delete(subscriptionID)
-	if id, err := strconv.ParseInt(subscriptionID, 10, 32); err != nil {
-		logger.ContextLog.Error(err)
-	} else {
-		context.EventSubscriptionIDGenerator.FreeID(id)
-	}
 }
 
 func (context *AMFContext) AddAmfUeToUePool(ue *AmfUe, supi string) {
 	if len(supi) == 0 {
-		logger.ContextLog.Errorf("Supi is nil")
+		logger.ContextLog.Errorw("Supi is nil")
 	}
 	ue.SetSupi(supi)
 	context.UePool.Store(supi, ue)
@@ -308,6 +302,11 @@ func (context *AMFContext) AmfUeFindByUeContextID(ueContextID string) (*AmfUe, b
 		guti := ueContextID[strings.LastIndex(ueContextID, "-")+1:]
 		return context.AmfUeFindByGuti(guti)
 	}
+	// TS 29.518 clause 6.1.3.5.2: an LCS correlation ID given to the LMF may
+	// be used as ueContextId for LCS related N1/N2 transfers.
+	if session, ok := context.LcsSessionByCorrelationID(ueContextID); ok {
+		return context.AmfUeFindBySupi(session.Supi)
+	}
 	return nil, false
 }
 
@@ -318,13 +317,13 @@ func (context *AMFContext) AmfUeFindBySupi(supi string) (ue *AmfUe, ok bool) {
 	} else if context.EnableDbStore {
 		ue, ok = DbFetchUeBySupi(supi)
 		if ue != nil && ok {
-			logger.ContextLog.Infoln("Ue with supi found in DB : ", supi)
+			logger.ContextLog.Infow("Ue with supi found in DB", "supi", tossilog.Text(supi))
 			context.UePool.Store(supi, ue)
 		} else {
-			logger.ContextLog.Infoln("Ue with Supi not found locally and in DB: ", supi)
+			logger.ContextLog.Infow("Ue with Supi not found locally and in DB", "supi", tossilog.Text(supi))
 		}
 	} else {
-		logger.ContextLog.Infoln("Ue with Supi not found : ", supi)
+		logger.ContextLog.Infow("Ue with Supi not found", "supi", tossilog.Text(supi))
 	}
 
 	return
@@ -359,7 +358,7 @@ func (context *AMFContext) AmfUeDeleteBySuci(suci string) (ue *AmfUe, ok bool) {
 		candidate := value.(*AmfUe)
 		if ok = (candidate.Suci == suci); ok {
 			context.UePool.Delete(candidate.GetSupi())
-			candidate.TxLog.Infof("uecontext removed based on suci")
+			candidate.TxLog.Infow("Uecontext removed based on suci")
 			candidate.Remove()
 			return false
 		}
@@ -502,7 +501,7 @@ func (context *AMFContext) InPlmnSupportList(snssai models.Snssai) bool {
 func mapToByte(data map[string]interface{}) (ret []byte) {
 	ret, err := sonic.Marshal(data)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Map to byte failed", "error", err)
 	}
 	return
 }
@@ -536,17 +535,17 @@ func (context *AMFContext) AmfUeFindBySupiLocal(supi string) (ue *AmfUe, ok bool
 func (context *AMFContext) AmfUeFindByGuti(guti string) (ue *AmfUe, ok bool) {
 	ue, ok = context.AmfUeFindByGutiLocal(guti)
 	if ok {
-		logger.ContextLog.Infoln("Guti found locally : ", guti)
+		logger.ContextLog.Infow("Guti found locally", "guti", tossilog.Text(guti))
 	} else if context.EnableDbStore {
 		ue, ok = DbFetchUeByGuti(guti)
 		if ue != nil && ok {
-			logger.ContextLog.Infoln("Ue with Guti found in DB : ", guti)
+			logger.ContextLog.Infow("Ue with Guti found in DB", "guti", tossilog.Text(guti))
 			context.UePool.Store(ue.GetSupi(), ue)
 		} else {
-			logger.ContextLog.Infoln("Ue with Guti not found locally and in DB: ", guti)
+			logger.ContextLog.Infow("Ue with Guti not found locally and in DB", "guti", tossilog.Text(guti))
 		}
 	} else {
-		logger.ContextLog.Infoln("Ue with Guti not found : ", guti)
+		logger.ContextLog.Infow("Ue with Guti not found", "guti", tossilog.Text(guti))
 	}
 	return
 }
@@ -585,7 +584,7 @@ func (context *AMFContext) RanUeFindByAmfUeNgapID(amfUeNgapID int64) *RanUe {
 		}
 	}
 
-	logger.ContextLog.Errorf("ranUe not found with AmfUeNgapID")
+	logger.ContextLog.Errorw("RanUe not found with AmfUeNgapID")
 	return nil
 }
 
@@ -690,9 +689,9 @@ func AMF_Self() *AMFContext {
 func UpdateAmfContext(amfContext *AMFContext, newConfig []nfConfigApi.AccessAndMobility) error {
 	amfContextMutex.Lock()
 	defer amfContextMutex.Unlock()
-	logger.ContextLog.Infoln("processing config update from polling service")
+	logger.ContextLog.Infow("Processing config update from polling service")
 	if len(newConfig) == 0 {
-		logger.ContextLog.Warnln("received empty access and mobility config, clearing dynamic AMF context")
+		logger.ContextLog.Warnw("Received empty access and mobility config, clearing dynamic AMF context")
 		amfContext.SupportTaiLists = amfContext.SupportTaiLists[:0]
 		amfContext.PlmnSupportList = amfContext.PlmnSupportList[:0]
 		amfContext.ServedGuamiList = amfContext.ServedGuamiList[:0]
@@ -705,7 +704,7 @@ func UpdateAmfContext(amfContext *AMFContext, newConfig []nfConfigApi.AccessAndM
 	amfContext.ServedGuamiList = newGuamiList
 	amfContext.Rcvd = true
 
-	logger.ContextLog.Debugln("AMF context updated from dynamic config successfully")
+	logger.ContextLog.Debugw("AMF context updated from dynamic config successfully")
 	return nil
 }
 
@@ -731,7 +730,7 @@ func ConvertAccessAndMobilityList(newConfig []nfConfigApi.AccessAndMobility) ([]
 		}
 		newPlmnSupportItemsMap[newPlmn][fmt.Sprintf("%d:%s", newSnssai.GetSst(), newSnssai.GetSd())] = newSnssai
 		if len(plmnSnssaiTacs.Tacs) == 0 {
-			logger.ContextLog.Warnf("empty TACs for %+v (SNssai: %+v)", plmnSnssaiTacs.PlmnId, plmnSnssaiTacs.Snssai)
+			logger.ContextLog.Warnw("Empty TACs for (SNssai)", "plmn", tossilog.Text(plmnSnssaiTacs.PlmnId), "slice", tossilog.Text(plmnSnssaiTacs.Snssai))
 			continue
 		}
 		for _, tac := range plmnSnssaiTacs.Tacs {

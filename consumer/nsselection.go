@@ -10,9 +10,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnssf_NSSelection"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnssf_NSSelection"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel/attribute"
@@ -61,7 +61,7 @@ func NSSelectionGetForRegistration(ctx context.Context, ue *amf_context.AmfUe, r
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("NSSelectionGetForRegistration response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("NSSelectionGetForRegistration response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -90,7 +90,7 @@ func NSSelectionGetForRegistration(ctx context.Context, ue *amf_context.AmfUe, r
 func NSSelectionGetForPduSession(ctx context.Context, ue *amf_context.AmfUe, snssai models.Snssai) (
 	*models.AuthorizedNetworkSliceInfo, *models.ProblemDetails, error,
 ) {
-	logger.ConsumerLog.Infoln("NSSelectionGetForPduSession")
+	logger.ConsumerLog.Infow("NSSelectionGetForPduSession")
 	ctx, span := tracer.Start(ctx, "HTTP GET nssf/network-slice-information")
 	defer span.End()
 
@@ -127,7 +127,7 @@ func NSSelectionGetForPduSession(ctx context.Context, ue *amf_context.AmfUe, sns
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("NSSelectionGetForPduSession response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("NSSelectionGetForPduSession response body cannot close", "error", closeErr)
 			}
 		}()
 	}

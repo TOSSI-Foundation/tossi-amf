@@ -7,7 +7,7 @@ import (
 	ctxt "context"
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 )
 

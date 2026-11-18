@@ -8,12 +8,13 @@ package consumer
 import (
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"regexp"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Npcf_AMPolicyControl"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Npcf_AMPolicyControl"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel/attribute"
@@ -68,13 +69,13 @@ func AMPolicyControlCreate(ctx context.Context, ue *amf_context.AmfUe, anType mo
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("AMPolicyControlCreate response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("AMPolicyControlCreate response body cannot close", "error", closeErr)
 			}
 		}()
 	}
 	if localErr == nil {
 		locationHeader := httpResp.Header.Get("Location")
-		logger.ConsumerLog.Debugf("location header: %+v", locationHeader)
+		logger.ConsumerLog.Debugw("Location header", "location_header", tossilog.Lazy(locationHeader))
 
 		// Capture a non-empty path segment and stop at any query/fragment, so a
 		// bare ".../policies/" or a trailing "?x=1"/"#frag" cannot yield an empty
@@ -82,7 +83,7 @@ func AMPolicyControlCreate(ctx context.Context, ue *amf_context.AmfUe, anType mo
 		re := regexp.MustCompile(`/policies/([^/?#]+)`)
 		match := re.FindStringSubmatch(locationHeader)
 		if len(match) < 2 {
-			logger.ConsumerLog.Errorf("no PolicyAssociationId in AM policy Location header %q", locationHeader)
+			logger.ConsumerLog.Errorw("No PolicyAssociationId in AM policy Location header", "location_header", locationHeader)
 			return nil, fmt.Errorf("no PolicyAssociationId in AM policy Location header %q", locationHeader)
 		}
 
@@ -103,8 +104,8 @@ func AMPolicyControlCreate(ctx context.Context, ue *amf_context.AmfUe, anType mo
 			}
 		}
 
-		logger.ConsumerLog.Debugf("UE AM Policy Association ID: %s", ue.PolicyAssociationId)
-		logger.ConsumerLog.Debugf("AmPolicyAssociation: %+v", ue.AmPolicyAssociation)
+		logger.ConsumerLog.Debugw("UE AM Policy Association ID", "policy_association_id", ue.PolicyAssociationId)
+		logger.ConsumerLog.Debugw("AmPolicyAssociation", "am_policy_association", tossilog.Lazy(ue.AmPolicyAssociation))
 	} else if httpResp != nil {
 		if httpResp.Status != localErr.Error() {
 			return nil, localErr
@@ -150,7 +151,7 @@ func AMPolicyControlUpdate(ctx context.Context, ue *amf_context.AmfUe, updateReq
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("AMPolicyControlUpdate response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("AMPolicyControlUpdate response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -216,7 +217,7 @@ func AMPolicyControlDelete(ctx context.Context, ue *amf_context.AmfUe) (problemD
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("AMPolicyControlDelete response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("AMPolicyControlDelete response body cannot close", "error", closeErr)
 			}
 		}()
 	}

@@ -111,7 +111,7 @@ func init() {
 	amfStats = initAmfStats()
 
 	if err := amfStats.register(); err != nil {
-		logger.AppLog.Errorln("AMF Stats register failed", err)
+		logger.AppLog.Errorw("AMF Stats register failed", "error", err)
 	}
 }
 
@@ -130,7 +130,7 @@ func HealthHandler(check func() (bool, string)) http.Handler {
 		}
 
 		if _, err := io.WriteString(w, body); err != nil {
-			logger.AppLog.Errorf("could not write health response: %v", err)
+			logger.AppLog.Errorw("Could not write health response", "error", err)
 		}
 	})
 }
@@ -145,7 +145,7 @@ func RegisterHealth(check func() (bool, string)) {
 func InitMetrics() {
 	http.Handle("/metrics", promhttp.Handler())
 	if err := http.ListenAndServe(":9089", nil); err != nil {
-		logger.InitLog.Errorf("could not open metrics port: %v", err)
+		logger.InitLog.Errorw("Could not open metrics port", "error", err)
 	}
 }
 

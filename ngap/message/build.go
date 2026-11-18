@@ -10,11 +10,11 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Shiva-Marshall/Tossi-libs/ngap"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/aper"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/metrics"
@@ -287,7 +287,7 @@ func BuildNGResetAcknowledge(partOfNGInterface *ngapType.UEAssociatedLogicalNGCo
 
 		for i, item := range partOfNGInterface.List {
 			if item.AMFUENGAPID == nil && item.RANUENGAPID == nil {
-				logger.NgapLog.Warn("[Build NG Reset Ack] No AmfUeNgapID & RanUeNgapID")
+				logger.NgapLog.Warnw("[Build NG Reset Ack] No AmfUeNgapID & RanUeNgapID")
 				continue
 			}
 
@@ -296,14 +296,12 @@ func BuildNGResetAcknowledge(partOfNGInterface *ngapType.UEAssociatedLogicalNGCo
 			if item.AMFUENGAPID != nil {
 				uEAssociatedLogicalNGConnectionItem.AMFUENGAPID = new(ngapType.AMFUENGAPID)
 				uEAssociatedLogicalNGConnectionItem.AMFUENGAPID = item.AMFUENGAPID
-				logger.NgapLog.Debugf(
-					"[Build NG Reset Ack] (pair %d) AmfUeNgapID[%d]", i, uEAssociatedLogicalNGConnectionItem.AMFUENGAPID)
+				logger.NgapLog.Debugw("[Build NG Reset Ack] (pair) AmfUeNgapID", "i", i, "amf_ue_ngap_id", uEAssociatedLogicalNGConnectionItem.AMFUENGAPID)
 			}
 			if item.RANUENGAPID != nil {
 				uEAssociatedLogicalNGConnectionItem.RANUENGAPID = new(ngapType.RANUENGAPID)
 				uEAssociatedLogicalNGConnectionItem.RANUENGAPID = item.RANUENGAPID
-				logger.NgapLog.Debugf(
-					"[Build NG Reset Ack] (pair %d) RanUeNgapID[%d]", i, uEAssociatedLogicalNGConnectionItem.RANUENGAPID)
+				logger.NgapLog.Debugw("[Build NG Reset Ack] (pair) RanUeNgapID", "i", i, "ran_ue_ngap_id", uEAssociatedLogicalNGConnectionItem.RANUENGAPID)
 			}
 
 			uEAssociatedLogicalNGConnectionList.List = append(uEAssociatedLogicalNGConnectionList.List, uEAssociatedLogicalNGConnectionItem)
@@ -517,8 +515,7 @@ func BuildErrorIndication(amfUeNgapId, ranUeNgapId *int64, cause *ngapType.Cause
 	errorIndicationIEs := &errorIndication.ProtocolIEs
 
 	if cause == nil && criticalityDiagnostics == nil {
-		logger.NgapLog.Error(
-			"[Build Error Indication] shall contain at least either the Cause or the Criticality Diagnostics")
+		logger.NgapLog.Errorw("[Build Error Indication] shall contain at least either the Cause or the Criticality Diagnostics")
 	}
 
 	if amfUeNgapId != nil {
@@ -711,7 +708,7 @@ func BuildPDUSessionResourceSetupRequest(ue *context.RanUe, nasPdu []byte,
 	var ueAmbrUL, ueAmbrDL int64
 	if ue.AmfUe == nil || ue.AmfUe.AccessAndMobilitySubscriptionData == nil || !ue.AmfUe.AccessAndMobilitySubscriptionData.HasSubscribedUeAmbr() {
 		ueAmbrUL, ueAmbrDL = 1000000000, 1000000000
-		logger.NgapLog.Warnf("subscribed UE AMBR is nil; using default AMBR values (%d UL, %d DL)", ueAmbrUL, ueAmbrDL)
+		logger.NgapLog.Warnw("Subscribed UE AMBR is nil; using default AMBR values (UL, DL)", "ue_ambr_ul", ueAmbrUL, "ue_ambr_dl", ueAmbrDL)
 	} else {
 		ueAmbrUL = ngapConvert.UEAmbrToInt64(ue.AmfUe.AccessAndMobilitySubscriptionData.SubscribedUeAmbr.GetUplink())
 		ueAmbrDL = ngapConvert.UEAmbrToInt64(ue.AmfUe.AccessAndMobilitySubscriptionData.SubscribedUeAmbr.GetDownlink())
@@ -1144,7 +1141,7 @@ func BuildInitialContextSetupRequest(
 		imeisv := strings.TrimPrefix(amfUe.Pei, "imeisv-")
 		imeisvBytes, err := hex.DecodeString(imeisv)
 		if err != nil {
-			logger.NgapLog.Errorf("[Build Error] DecodeString imeisv error: %+v", err)
+			logger.NgapLog.Errorw("[Build Error] DecodeString imeisv failed", "error", err)
 		}
 
 		var maskedImeisv []byte
@@ -1203,13 +1200,13 @@ func BuildInitialContextSetupRequest(
 		if amfUe.UeRadioCapabilityForPaging.NR != "" {
 			uERadioCapabilityForPaging.UERadioCapabilityForPagingOfNR.Value, err = hex.DecodeString(amfUe.UeRadioCapabilityForPaging.NR)
 			if err != nil {
-				logger.NgapLog.Errorf("[Build Error] DecodeString amfUe.UeRadioCapabilityForPaging.NR error: %+v", err)
+				logger.NgapLog.Errorw("[Build Error] DecodeString amfUe.UeRadioCapabilityForPaging.NR failed", "error", err)
 			}
 		}
 		if amfUe.UeRadioCapabilityForPaging.EUTRA != "" {
 			uERadioCapabilityForPaging.UERadioCapabilityForPagingOfEUTRA.Value, err = hex.DecodeString(amfUe.UeRadioCapabilityForPaging.EUTRA)
 			if err != nil {
-				logger.NgapLog.Errorf("[Build Error] DecodeString amfUe.UeRadioCapabilityForPaging.NR error: %+v", err)
+				logger.NgapLog.Errorw("[Build Error] DecodeString amfUe.UeRadioCapabilityForPaging.NR failed", "error", err)
 			}
 		}
 		initialContextSetupRequestIEs.List = append(initialContextSetupRequestIEs.List, ie)
@@ -1989,7 +1986,7 @@ func BuildPaging(
 	uePagingIdentity.FiveGSTMSI.AMFPointer.Value = amfPointer
 	uePagingIdentity.FiveGSTMSI.FiveGTMSI.Value, err = hex.DecodeString(tmsi)
 	if err != nil {
-		logger.NgapLog.Errorf("[Build Error] DecodeString tmsi error: %+v", err)
+		logger.NgapLog.Errorw("[Build Error] DecodeString tmsi failed", "error", err)
 	}
 
 	pagingIEs.List = append(pagingIEs.List, ie)
@@ -2015,7 +2012,7 @@ func BuildPaging(
 			taiListforPagingItem.TAI.PLMNIdentity = ngapConvert.PlmnIdToNgap(tai.PlmnId)
 			tac, err = hex.DecodeString(tai.Tac)
 			if err != nil {
-				logger.NgapLog.Errorf("[Build Error] DecodeString tai.Tac error: %+v", err)
+				logger.NgapLog.Errorw("[Build Error] DecodeString tai.Tac failed", "error", err)
 			}
 			taiListforPagingItem.TAI.TAC.Value = tac
 			taiListForPaging.List = append(taiListForPaging.List, taiListforPagingItem)
@@ -2045,14 +2042,13 @@ func BuildPaging(
 		if ue.UeRadioCapabilityForPaging.NR != "" {
 			uERadioCapabilityForPaging.UERadioCapabilityForPagingOfNR.Value, err = hex.DecodeString(ue.UeRadioCapabilityForPaging.NR)
 			if err != nil {
-				logger.NgapLog.Errorf(
-					"[Build Error] DecodeString ue.UeRadioCapabilityForPaging.NR error: %+v", err)
+				logger.NgapLog.Errorw("[Build Error] DecodeString ue.UeRadioCapabilityForPaging.NR failed", "error", err)
 			}
 		}
 		if ue.UeRadioCapabilityForPaging.EUTRA != "" {
 			uERadioCapabilityForPaging.UERadioCapabilityForPagingOfEUTRA.Value, err = hex.DecodeString(ue.UeRadioCapabilityForPaging.EUTRA)
 			if err != nil {
-				logger.NgapLog.Errorf("[Build Error] DecodeString ue.UeRadioCapabilityForPaging.EUTRA error: %+v", err)
+				logger.NgapLog.Errorw("[Build Error] DecodeString ue.UeRadioCapabilityForPaging.EUTRA failed", "error", err)
 			}
 		}
 		pagingIEs.List = append(pagingIEs.List, ie)
@@ -2317,7 +2313,7 @@ func BuildRanConfigurationUpdateFailure(
 func BuildAMFStatusIndication(unavailableGUAMIList ngapType.UnavailableGUAMIList) ([]byte, error) {
 	var pdu ngapType.NGAPPDU
 
-	logger.NgapLog.Debugln("build AMF Status Indication message")
+	logger.NgapLog.Debugw("Build AMF Status Indication message")
 
 	pdu.Present = ngapType.NGAPPDUPresentInitiatingMessage
 	pdu.InitiatingMessage = new(ngapType.InitiatingMessage)

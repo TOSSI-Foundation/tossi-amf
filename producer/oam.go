@@ -8,13 +8,14 @@ package producer
 import (
 	ctxt "context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 	"strconv"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/gmm"
 	"github.com/omec-project/amf/logger"
@@ -74,17 +75,17 @@ func HandleOAMPurgeUEContextRequest(ctx ctxt.Context, supi, reqUri string, msg i
 		ueFsmState := ue.State[models.ACCESSTYPE__3_GPP_ACCESS].Current()
 		switch ueFsmState {
 		case context.Deregistered:
-			logger.ProducerLog.Info("Removing the UE : ", fmt.Sprintln(ue.GetSupi()))
+			logger.ProducerLog.Infow("Removing the UE", "supi", tossilog.Text(fmt.Sprintln(ue.GetSupi())))
 			ue.PublishUeCtxtInfoOnRemoval(models.ACCESSTYPE__3_GPP_ACCESS)
 			ue.Remove()
 		case context.Registered:
-			logger.ProducerLog.Info("Deregistration triggered for the UE : ", ue.GetSupi())
+			logger.ProducerLog.Infow("Deregistration triggered for the UE", "supi", tossilog.Text(ue.GetSupi()))
 			err := gmm.GmmFSM.SendEvent(ctx, ue.State[models.ACCESSTYPE__3_GPP_ACCESS], gmm.NwInitiatedDeregistrationEvent, fsm.ArgsType{
 				gmm.ArgAmfUe:      ue,
 				gmm.ArgAccessType: models.ACCESSTYPE__3_GPP_ACCESS,
 			})
 			if err != nil {
-				logger.ProducerLog.Errorf("Error sending deregistration event: %v", err)
+				logger.ProducerLog.Errorw("Error sending deregistration event", "error", err)
 			}
 		}
 	}
@@ -92,7 +93,7 @@ func HandleOAMPurgeUEContextRequest(ctx ctxt.Context, supi, reqUri string, msg i
 }
 
 func HandleOAMRegisteredUEContext(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ProducerLog.Infof("[OAM] Handle Registered UE Context")
+	logger.ProducerLog.Infow("[OAM] Handle Registered UE Context")
 
 	supi := request.Params["supi"]
 
@@ -105,7 +106,7 @@ func HandleOAMRegisteredUEContext(request *httpwrapper.Request) *httpwrapper.Res
 }
 
 func HandleOAMActiveUEContextsFromDB(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ProducerLog.Infof("[OAM] Handle Active UE Contexts Request")
+	logger.ProducerLog.Infow("[OAM] Handle Active UE Contexts Request")
 	var ueContexts []ActiveUeContext
 	// The direct field reads below are deliberate. DbFetchAllEntries builds a fresh
 	// AmfUe per document and never puts one in the UE pool, so no other goroutine

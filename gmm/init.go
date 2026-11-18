@@ -7,7 +7,7 @@
 package gmm
 
 import (
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -81,7 +81,7 @@ var GmmFSM *fsm.FSM
 
 func init() {
 	if f, err := fsm.NewFSM(transitions, callbacks); err != nil {
-		logger.GmmLog.Errorf("initialize Gmm FSM error: %+v", err)
+		logger.GmmLog.Errorw("Initialize Gmm FSM failed", "error", err)
 	} else {
 		GmmFSM = f
 	}

@@ -12,7 +12,7 @@ package factory
 import (
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/util/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 )
 
 const (
@@ -69,6 +69,7 @@ type Configuration struct {
 	ServiceNameList                 []string                  `yaml:"serviceNameList,omitempty"`
 	SupportDnnList                  []string                  `yaml:"supportDnnList,omitempty"`
 	NrfUri                          string                    `yaml:"nrfUri,omitempty"`
+	SmsfUri                         string                    `yaml:"smsfUri,omitempty"` // optional: the SMSF for SMS over NAS when the NRF has none
 	WebuiUri                        string                    `yaml:"webuiUri"`
 	Security                        *Security                 `yaml:"security,omitempty"`
 	NetworkName                     NetworkName               `yaml:"networkName,omitempty"`
@@ -88,6 +89,12 @@ type Configuration struct {
 	NrfCacheEvictionInterval int       `yaml:"nrfCacheEvictionInterval,omitempty"`
 	KafkaInfo                KafkaInfo `yaml:"kafkaInfo,omitempty"`
 	DebugProfilePort         int       `yaml:"debugProfilePort,omitempty"`
+	// EnableNfLoadReport adds load and loadTimeStamp to every NRF heart-beat
+	// (TS 29.510 §5.2.2.3.2): the AMF's CPU use as a percentage of NfLoadCpus.
+	EnableNfLoadReport bool `yaml:"enableNfLoadReport,omitempty"`
+	// NfLoadCpus is the number of CPUs the reported load is a percentage of. Unset or not
+	// positive: the container's CPU limit, or every CPU when there is none.
+	NfLoadCpus float64 `yaml:"nfLoadCpus,omitempty"`
 }
 
 func (c *Configuration) Get5gsNwFeatSuppEnable() bool {

@@ -7,8 +7,9 @@ package gmm
 
 import (
 	ctxt "context"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -33,40 +34,40 @@ var mockCallbacks = fsm.Callbacks{
 
 func Mockinit() {
 	if f, err := fsm.NewFSM(transitions, mockCallbacks); err != nil {
-		logger.GmmLog.Errorf("Initialize Gmm FSM Error: %+v", err)
+		logger.GmmLog.Errorw("Initialize Gmm FSM failed", "error", err)
 	} else {
 		GmmFSM = f
 	}
 }
 
 func MockDeRegistered(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {
-	logger.GmmLog.Info("MockDeRegistered")
+	logger.GmmLog.Infow("MockDeRegistered")
 	MockDeRegisteredCallCount++
 }
 
 func MockAuthentication(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {
-	logger.GmmLog.Info("MockAuthentication")
+	logger.GmmLog.Infow("MockAuthentication")
 	MockAuthenticationCallCount++
 }
 
 func MockSecurityMode(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {
-	logger.GmmLog.Info("MockSecurityMode")
+	logger.GmmLog.Infow("MockSecurityMode")
 	MockSecurityModeCallCount++
 }
 
 func MockContextSetup(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {
-	logger.GmmLog.Info("MockContextSetup")
+	logger.GmmLog.Infow("MockContextSetup")
 	MockContextSetupCallCount++
 }
 
 func MockRegistered(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {
-	logger.GmmLog.Info(event)
-	logger.GmmLog.Info("MockRegistered")
+	logger.GmmLog.Infow("Mock registered", "event", tossilog.Text(event))
+	logger.GmmLog.Infow("MockRegistered")
 	MockRegisteredCallCount++
 }
 
 func MockDeregisteredInitiated(ctx ctxt.Context, state *fsm.State, event fsm.EventType, args fsm.ArgsType) {
-	logger.GmmLog.Info("MockDeregisteredInitiated")
+	logger.GmmLog.Infow("MockDeregisteredInitiated")
 	MockDeregisteredInitiatedCallCount++
 
 	amfUe := args[ArgAmfUe].(*context.AmfUe)

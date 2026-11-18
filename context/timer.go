@@ -6,16 +6,22 @@
 package context
 
 import (
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
+	"runtime/debug"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/omec-project/amf/logger"
 )
 
 // Timer can be used for retransmission, it will manage retry times automatically
 type Timer struct {
 	ticker        *time.Ticker
-	expireTimes   int32 // accessed atomically
-	maxRetryTimes int32 // accessed atomically
-	done          chan bool
+	expireTimes   int32         // accessed atomically
+	maxRetryTimes int32         // accessed atomically
+	done          chan struct{} // closed by Stop: the timer's goroutine returns
+	stopOnce      sync.Once
 }
 
 // NewTimer will return a Timer struct and create a goroutine. Then it calls expiredFunc every time interval d until
@@ -29,11 +35,17 @@ func NewTimer(d time.Duration, maxRetryTimes int,
 	t := &Timer{}
 	atomic.StoreInt32(&t.expireTimes, 0)
 	atomic.StoreInt32(&t.maxRetryTimes, int32(maxRetryTimes))
-	t.done = make(chan bool, 1)
+	t.done = make(chan struct{})
 	t.ticker = time.NewTicker(d)
 
 	go func(ticker *time.Ticker) {
 		defer ticker.Stop()
+		// A callback that fires for a UE released in the meantime must not take the AMF down.
+		defer func() {
+			if r := recover(); r != nil {
+				logger.ContextLog.Errorw("Recovered from panic in timer callback", "r", tossilog.Text(r), "stack", debug.Stack())
+			}
+		}()
 
 		for {
 			select {
@@ -64,9 +76,12 @@ func (t *Timer) ExpireTimes() int32 {
 	return atomic.LoadInt32(&t.expireTimes)
 }
 
-// Stop turns off the timer, after Stop, no more timeout event will be triggered. User should call Stop() only once
-// otherwise it may hang on writing to done channel
+// Stop turns off the timer: after Stop, no more timeout event is triggered. It never blocks and may be called any
+// number of times, from any goroutine, the timer's own callbacks included. A Timer that was never started (nil, or
+// an empty one such as a UE document from before timers stopped being stored) has nothing to stop.
 func (t *Timer) Stop() {
-	t.done <- true
-	close(t.done)
+	if t == nil || t.done == nil {
+		return
+	}
+	t.stopOnce.Do(func() { close(t.done) })
 }

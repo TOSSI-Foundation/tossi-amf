@@ -17,11 +17,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nsmf_PDUSession"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nsmf_PDUSession"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/util"
@@ -39,7 +39,7 @@ func getServingSmfIndex(smfNum int) (servingSmfIndex int) {
 	if servingSmfIndexStr != "" {
 		parsedIndex, err := strconv.Atoi(servingSmfIndexStr)
 		if err != nil {
-			logger.ConsumerLog.Errorf("Could not convert %s to int: %v", servingSmfIndexStr, err)
+			logger.ConsumerLog.Errorw("Could not convert to int", "serving_smf_index_str", servingSmfIndexStr, "error", err)
 		} else {
 			i = parsedIndex
 		}
@@ -50,7 +50,7 @@ func getServingSmfIndex(smfNum int) (servingSmfIndex int) {
 	servingSmfIndexInt := i + 1
 	servingSmfIndex = servingSmfIndexInt % smfNum
 	if err := os.Setenv("SERVING_SMF_INDEX", strconv.Itoa(servingSmfIndex)); err != nil {
-		logger.ConsumerLog.Errorf("Could not set env SERVING_SMF_INDEX: %v", err)
+		logger.ConsumerLog.Errorw("Could not set env SERVING_SMF_INDEX", "serving_smf_index", err)
 	}
 	return
 }
@@ -86,7 +86,8 @@ func SelectSmf(
 ) (*amf_context.SmContext, uint8, error) {
 	var smfUri string
 
-	ue.GmmLog.Infof("Select SMF [snssai: %+v, dnn: %s]", snssai, dnn)
+	ue.GmmLog.Infow("Choosing an SMF for the PDU session", ue.LogFacts("pdu_session_id", pduSessionID, "dnn", dnn,
+		"slice", amf_context.SnssaiText(snssai), "access", anType)...)
 	if snssai.Sst == 0 || dnn == "" {
 		return nil, nasMessage.Cause5GMMPayloadWasNotForwarded, fmt.Errorf("invalid SNSSAI or DNN parameters")
 	}
@@ -98,7 +99,7 @@ func SelectSmf(
 		const maxRetries = 10
 		for i := range maxRetries {
 			if err := SearchNssfNSSelectionInstance(ctx, ue, nrfUri, models.NFTYPE_NSSF, models.NFTYPE_AMF, nil); err != nil {
-				ue.GmmLog.Errorf("AMF cannot select an NSSF instance via NRF [error: %+v]", err)
+				ue.GmmLog.Errorw("AMF cannot select an NSSF instance via NRF [failed]", "error", err)
 				if i == maxRetries-1 {
 					return nil, nasMessage.Cause5GMMPayloadWasNotForwarded,
 						fmt.Errorf("NSSF selection instance timed out")
@@ -125,12 +126,12 @@ func SelectSmf(
 	smContext.SetAccessType(anType)
 
 	if nsiInformation == nil {
-		ue.GmmLog.Warnf("nsiInformation is still nil, use default NRF[%s]", nrfUri)
+		ue.GmmLog.Warnw("NsiInformation is still nil, use default NRF", "nrf", nrfUri)
 	} else {
 		smContext.SetNsInstance(nsiInformation.GetNsiId())
 		nrfApiUri, err := url.Parse(nsiInformation.NrfId)
 		if err != nil {
-			ue.GmmLog.Errorf("Parse NRF URI error, use default NRF[%s]", nrfUri)
+			ue.GmmLog.Errorw("Parse NRF URI error, use default NRF", "nrf", nrfUri)
 		} else {
 			nrfUri = fmt.Sprintf("%s://%s", nrfApiUri.Scheme, nrfApiUri.Host)
 		}
@@ -146,17 +147,17 @@ func SelectSmf(
 		return request
 	}
 
-	ue.GmmLog.Debugf("Search SMF from NRF[%s]", nrfUri)
+	ue.GmmLog.Debugw("Search SMF", "nrf", nrfUri)
 
 	result, err := SendSearchNFInstances(ctx, nrfUri, models.NFTYPE_SMF, models.NFTYPE_AMF, configureSearchSMFRequest)
 	if err != nil {
 		return nil, nasMessage.Cause5GMMPayloadWasNotForwarded, err
 	}
 	if len(result.NfInstances) == 0 && amf_context.AMF_Self().EnableNrfCaching {
-		ue.GmmLog.Warnf("SMF discovery via NRF cache returned no instances, retrying direct NRF query")
+		ue.GmmLog.Warnw("SMF discovery via NRF cache returned no instances, retrying direct NRF query")
 		directResult, directErr := SendNfDiscoveryToNrf(ctx, nrfUri, models.NFTYPE_SMF, models.NFTYPE_AMF, configureSearchSMFRequest)
 		if directErr != nil {
-			ue.GmmLog.Errorf("Direct SMF discovery retry failed: %+v", directErr)
+			ue.GmmLog.Errorw("Direct SMF discovery retry failed", "error", directErr)
 		} else if directResult != nil {
 			result = directResult
 		}
@@ -306,7 +307,7 @@ func buildCreateSmContextRequest(ue *amf_context.AmfUe, smContext *amf_context.S
 		smContextCreateData.ServingNetwork.SetMcc(tai.PlmnId.GetMcc())
 		smContextCreateData.ServingNetwork.SetMnc(tai.PlmnId.GetMnc())
 	} else {
-		ue.GmmLog.Warnf("tai is not received from Serving Network, Serving Plmn [Mcc %s, Mnc: %s] is taken from Guami List", context.ServedGuamiList[0].PlmnId.GetMcc(), context.ServedGuamiList[0].PlmnId.GetMnc())
+		ue.GmmLog.Warnw("Tai is not received from Serving Network, Serving Plmn [Mcc] is taken from Guami List", "mcc", context.ServedGuamiList[0].PlmnId.GetMcc(), "mnc", context.ServedGuamiList[0].PlmnId.GetMnc())
 		smContextCreateData.SetServingNetwork(context.ServedGuamiList[0].PlmnId)
 	}
 	if requestType != nil {
@@ -330,7 +331,7 @@ func buildCreateSmContextRequest(ue *amf_context.AmfUe, smContext *amf_context.S
 	// nothing.
 	if amf_context.RatUsesExtendedNasSmTimers(ratType) {
 		smContextCreateData.SetExtendedNasSmTimerInd(true)
-		ue.GmmLog.Infof("signalling the extended NAS SM timer indication to the SMF for RAT type %s", ratType)
+		ue.GmmLog.Infow("Signalling the extended NAS SM timer indication to the SMF for RAT type", "rat_type", ratType)
 	}
 	// Forward the UE location to the SMF at session creation, mirroring the
 	// SmContextUpdateData paths that already do so. ue.Location is populated
@@ -829,7 +830,7 @@ func cleanupBinaryPayloadTempFile(tmpFile *os.File) {
 		return
 	}
 	if err := os.Remove(tmpFile.Name()); err != nil {
-		logger.ConsumerLog.Errorln(err)
+		logger.ConsumerLog.Errorw("Cleanup binary payload temp file failed", "error", err)
 	}
 }
 

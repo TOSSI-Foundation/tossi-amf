@@ -6,8 +6,8 @@ package context
 import (
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/mongoapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 	"github.com/bytedance/sonic"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )

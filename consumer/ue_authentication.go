@@ -10,14 +10,15 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/url"
 	"strconv"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nausf_UEAuthentication"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nausf_UEAuthentication"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amfContext "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel/attribute"
@@ -28,10 +29,7 @@ func servingNetworkPlmnID(ue *amfContext.AmfUe, servedGuami models.Guami) *model
 		return models.NewPlmnIdNid(ue.Tai.PlmnId.GetMcc(), ue.Tai.PlmnId.GetMnc())
 	}
 
-	ue.GmmLog.Warnf(
-		"Tai is not received from Serving Network, Serving Plmn is taken from Guami List: %+v",
-		servedGuami.GetPlmnId(),
-	)
+	ue.GmmLog.Warnw("Tai is not received from Serving Network, Serving Plmn is taken from Guami List", "plmn", tossilog.Text(servedGuami.GetPlmnId()))
 
 	plmnId := servedGuami.GetPlmnId()
 	return &plmnId
@@ -79,7 +77,7 @@ func SendUEAuthenticationAuthenticateRequest(ctx context.Context, ue *amfContext
 	if httpResponse != nil {
 		defer func() {
 			if closeErr := httpResponse.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SendUEAuthenticationAuthenticateRequest response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SendUEAuthenticationAuthenticateRequest response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -135,7 +133,7 @@ func SendAuth5gAkaConfirmRequest(ctx context.Context, ue *amfContext.AmfUe, resS
 	if httpResponse != nil {
 		defer func() {
 			if closeErr := httpResponse.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SendAuth5gAkaConfirmRequest response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SendAuth5gAkaConfirmRequest response body cannot close", "error", closeErr)
 			}
 		}()
 	}
@@ -162,7 +160,7 @@ func SendEapAuthConfirmRequest(ctx context.Context, ue *amfContext.AmfUe, eapMsg
 ) {
 	confirmUri, err := url.Parse(ue.AuthenticationCtx.Links["link"].Link.GetHref())
 	if err != nil {
-		logger.ConsumerLog.Errorf("url Parse failed: %+v", err)
+		logger.ConsumerLog.Errorw("Url Parse failed", "error", err)
 	}
 	ausfUri := fmt.Sprintf("%s://%s", confirmUri.Scheme, confirmUri.Host)
 
@@ -195,7 +193,7 @@ func SendEapAuthConfirmRequest(ctx context.Context, ue *amfContext.AmfUe, eapMsg
 	if httpResponse != nil {
 		defer func() {
 			if closeErr := httpResponse.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("SendEapAuthConfirmRequest response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("SendEapAuthConfirmRequest response body cannot close", "error", closeErr)
 			}
 		}()
 	}

@@ -10,9 +10,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nudm_UECM"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_UECM"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel/attribute"
@@ -78,7 +78,7 @@ func UeCmRegistration(ctx context.Context, ue *amf_context.AmfUe, accessType mod
 		if httpResp != nil {
 			defer func() {
 				if closeErr := httpResp.Body.Close(); closeErr != nil {
-					logger.ConsumerLog.Errorf("UeCmRegistration 3GPP response body cannot close: %+v", closeErr)
+					logger.ConsumerLog.Errorw("UeCmRegistration 3GPP response body cannot close", "error", closeErr)
 				}
 			}()
 		}
@@ -124,7 +124,7 @@ func UeCmRegistration(ctx context.Context, ue *amf_context.AmfUe, accessType mod
 		if httpResp != nil {
 			defer func() {
 				if closeErr := httpResp.Body.Close(); closeErr != nil {
-					logger.ConsumerLog.Errorf("UeCmRegistration non-3GPP response body cannot close: %+v", closeErr)
+					logger.ConsumerLog.Errorw("UeCmRegistration non-3GPP response body cannot close", "error", closeErr)
 				}
 			}()
 		}

@@ -10,9 +10,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/gmm"
 	"go.opentelemetry.io/otel"

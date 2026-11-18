@@ -10,7 +10,7 @@ import (
 	"context"
 	"reflect"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -36,7 +36,7 @@ func SendAmfStatusChangeNotify(amfStatus models.StatusChange, guamiList []models
 
 		amfStatusNotification.AmfStatusInfoList = append(amfStatusNotification.AmfStatusInfoList, amfStatusInfo)
 
-		logger.ProducerLog.Infof("[AMF] Send Amf Status Change Notify to %s", subscriptionData.AmfStatusUri)
+		logger.ProducerLog.Infow("Send Amf Status Change Notify", "amf_status_uri", subscriptionData.AmfStatusUri)
 		httpResponse, err := postCallbackJSON(context.Background(), subscriptionData.AmfStatusUri, amfStatusNotification)
 		defer closeCallbackResponseBody(httpResponse)
 		logCallbackResponseError(httpResponse, err)

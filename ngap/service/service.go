@@ -8,13 +8,17 @@ package service
 
 import (
 	"encoding/hex"
+	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"net"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
 
-	"github.com/Shiva-Marshall/Tossi-libs/ngap"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap"
 	"github.com/ishidawataru/sctp"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
@@ -99,7 +103,7 @@ var sctpConfig sctp.SocketConfig = sctp.SocketConfig{
 		MaxInitTimeout: 2,
 	},
 	NotificationHandler: func(notificationData []byte) error {
-		logger.NgapLog.Debugf("received SCTP notification of size %d bytes", len(notificationData))
+		logger.NgapLog.Debugw("Received SCTP notification of size bytes", "notification_data_count", len(notificationData))
 
 		if handler.HandleNotification != nil {
 			handler.HandleNotification(nil, notificationData)
@@ -124,9 +128,9 @@ func Run(addresses []string, port int, h NGAPHandler) {
 
 	for _, addr := range addresses {
 		if netAddr, err := net.ResolveIPAddr("ip", addr); err != nil {
-			logger.NgapLog.Errorf("error resolving address '%s': %v\n", addr, err)
+			logger.NgapLog.Errorw("Error resolving address ''", "addr", addr, "error", err)
 		} else {
-			logger.NgapLog.Debugf("resolved address '%s' to %s\n", addr, netAddr)
+			logger.NgapLog.Debugw("Resolved address '' to", "addr", addr, "net_addr", netAddr)
 			ips = append(ips, *netAddr)
 		}
 	}
@@ -142,7 +146,7 @@ func Run(addresses []string, port int, h NGAPHandler) {
 func listenAndServe(addr *sctp.SCTPAddr, handler NGAPHandler) {
 	listener, err := sctpConfig.Listen("sctp", addr)
 	if err != nil {
-		logger.NgapLog.Errorf("failed to listen: %+v", err)
+		logger.NgapLog.Errorw("Failed to listen", "error", err)
 		bindFailed.Store(true)
 
 		return
@@ -150,71 +154,71 @@ func listenAndServe(addr *sctp.SCTPAddr, handler NGAPHandler) {
 
 	setListener(listener)
 
-	logger.NgapLog.Infof("Listen on %s", listener.Addr())
+	logger.NgapLog.Infow("Listen", "listener", listener.Addr())
 
 	for {
 		newConn, err := listener.AcceptSCTP()
 		if err != nil {
 			switch err {
 			case syscall.EINTR, syscall.EAGAIN:
-				logger.NgapLog.Debugf("AcceptSCTP: %+v", err)
+				logger.NgapLog.Debugw("AcceptSCTP", "accept_sctp", err)
 			default:
-				logger.NgapLog.Errorf("failed to accept: %+v", err)
+				logger.NgapLog.Errorw("Failed to accept", "error", err)
 			}
 			continue
 		}
 
 		var info *sctp.SndRcvInfo
 		if infoTmp, errGet := newConn.GetDefaultSentParam(); errGet != nil {
-			logger.NgapLog.Errorf("get default sent param error: %+v, accept failed", errGet)
+			logger.NgapLog.Errorw("Get default sent param failed, accept failed", "error", errGet)
 			if err = newConn.Close(); err != nil {
-				logger.NgapLog.Errorf("close error: %+v", err)
+				logger.NgapLog.Errorw("Close failed", "error", err)
 			}
 			continue
 		} else {
 			info = infoTmp
-			logger.NgapLog.Debugf("get default sent param[value: %+v]", info)
+			logger.NgapLog.Debugw("Get default sent param[value]", "info", tossilog.Lazy(info))
 		}
 
 		info.PPID = ngap.PPID
 		if errSet := newConn.SetDefaultSentParam(info); errSet != nil {
-			logger.NgapLog.Errorf("set default sent param error: %+v, accept failed", errSet)
+			logger.NgapLog.Errorw("Set default sent param failed, accept failed", "error", errSet)
 			if err = newConn.Close(); err != nil {
-				logger.NgapLog.Errorf("close error: %+v", err)
+				logger.NgapLog.Errorw("Close failed", "error", err)
 			}
 			continue
 		} else {
-			logger.NgapLog.Debugf("set default sent param[value: %+v]", info)
+			logger.NgapLog.Debugw("Set default sent param[value]", "info", tossilog.Lazy(info))
 		}
 
 		events := sctp.SCTP_EVENT_DATA_IO | sctp.SCTP_EVENT_SHUTDOWN | sctp.SCTP_EVENT_ASSOCIATION
 		if errSubs := newConn.SubscribeEvents(events); errSubs != nil {
-			logger.NgapLog.Errorf("failed to accept: %+v", errSubs)
+			logger.NgapLog.Errorw("Failed to accept", "error", errSubs)
 			if err = newConn.Close(); err != nil {
-				logger.NgapLog.Errorf("close error: %+v", err)
+				logger.NgapLog.Errorw("Close failed", "error", err)
 			}
 			continue
 		} else {
-			logger.NgapLog.Debugln("subscribe SCTP event[DATA_IO, SHUTDOWN_EVENT, ASSOCIATION_CHANGE]")
+			logger.NgapLog.Debugw("Subscribe SCTP event[DATA_IO, SHUTDOWN_EVENT, ASSOCIATION_CHANGE]")
 		}
 
 		if errSetR := newConn.SetReadBuffer(int(readBufSize)); errSetR != nil {
-			logger.NgapLog.Errorf("set read buffer error: %+v, accept failed", errSetR)
+			logger.NgapLog.Errorw("Set read buffer failed, accept failed", "error", errSetR)
 			if err = newConn.Close(); err != nil {
-				logger.NgapLog.Errorf("close error: %+v", err)
+				logger.NgapLog.Errorw("Close failed", "error", err)
 			}
 			continue
 		} else {
-			logger.NgapLog.Debugf("Set read buffer to %d bytes", readBufSize)
+			logger.NgapLog.Debugw("Set read buffer to bytes", "read_buf_size", readBufSize)
 		}
 
 		// Set read timeout using SO_RCVTIMEO socket option
 		// This is the proper way to set timeouts on SCTP sockets
 		rawConn, err := newConn.SyscallConn()
 		if err != nil {
-			logger.NgapLog.Errorf("get syscall conn error: %+v, accept failed", err)
+			logger.NgapLog.Errorw("Get syscall conn failed, accept failed", "error", err)
 			if err = newConn.Close(); err != nil {
-				logger.NgapLog.Errorf("close error: %+v", err)
+				logger.NgapLog.Errorw("Close failed", "error", err)
 			}
 			continue
 		}
@@ -224,16 +228,17 @@ func listenAndServe(addr *sctp.SCTPAddr, handler NGAPHandler) {
 			setTimeoutErr = syscall.SetsockoptTimeval(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &readTimeout)
 		})
 		if err != nil || setTimeoutErr != nil {
-			logger.NgapLog.Errorf("set read timeout error: control=%+v, setsockopt=%+v, accept failed", err, setTimeoutErr)
+			logger.NgapLog.Errorw("Set read timeout error: control, setsockopt, accept failed", "error", err, "error_2", setTimeoutErr)
 			if err = newConn.Close(); err != nil {
-				logger.NgapLog.Errorf("close error: %+v", err)
+				logger.NgapLog.Errorw("Close failed", "error", err)
 			}
 			continue
 		} else {
-			logger.NgapLog.Debugf("set read timeout: %+v", readTimeout)
+			logger.NgapLog.Debugw("Set read timeout", "read_timeout", tossilog.Lazy(readTimeout))
 		}
 
-		logger.NgapLog.Infof("[AMF] SCTP Accept from: %+v", newConn.RemoteAddr())
+		logger.NgapLog.Infow("SCTP association accepted", "ran_addr", fmt.Sprint(newConn.RemoteAddr()),
+			"local_addr", localAddrText(newConn.LocalAddr()))
 		connections.Store(newConn, true)
 		served.Store(true)
 		reportAssociationCount()
@@ -326,7 +331,7 @@ func Healthy() (bool, string) {
 }
 
 func Stop() {
-	logger.NgapLog.Infoln("close SCTP server...")
+	logger.NgapLog.Infow("Close SCTP server")
 
 	shuttingDown.Store(true)
 
@@ -335,27 +340,27 @@ func Stop() {
 	// must not end the process.
 	if listener := takeListener(); listener != nil {
 		if err := listener.Close(); err != nil {
-			logger.NgapLog.Error(err)
-			logger.NgapLog.Infof("SCTP server may not close normally.")
+			logger.NgapLog.Errorw("Stop failed", "error", err)
+			logger.NgapLog.Infow("SCTP server may not close normally")
 		}
 	} else {
-		logger.NgapLog.Infoln("no SCTP listener to close")
+		logger.NgapLog.Infow("No SCTP listener to close")
 	}
 
 	// The association is the key of this map; its value is a bool.
 	connections.Range(func(key, _ interface{}) bool {
 		conn, ok := key.(net.Conn)
 		if !ok {
-			logger.NgapLog.Errorf("connection map holds a %T key, cannot close it", key)
+			logger.NgapLog.Errorw("Connection map holds a key, cannot close it", "key", fmt.Sprintf("%T", key))
 			return true
 		}
 		if err := conn.Close(); err != nil {
-			logger.NgapLog.Error(err)
+			logger.NgapLog.Errorw("Stop failed", "error", err)
 		}
 		return true
 	})
 
-	logger.NgapLog.Infof("SCTP server closed")
+	logger.NgapLog.Infow("SCTP server closed")
 }
 
 func handleConnection(conn *sctp.SCTPConn, bufsize uint32, handler NGAPHandler) {
@@ -373,9 +378,9 @@ func handleConnection(conn *sctp.SCTPConn, bufsize uint32, handler NGAPHandler) 
 
 		// if AMF call Stop(), then conn.Close() will return EBADF because conn has been closed inside Stop()
 		if err := conn.Close(); err != nil && err != syscall.EBADF {
-			logger.NgapLog.Errorf("close connection error: %+v", err)
+			logger.NgapLog.Errorw("Close connection failed", "error", err)
 		}
-		logger.NgapLog.Infof("connection[addr: %+v] closed", conn.RemoteAddr())
+		logger.NgapLog.Infow("Connection[addr] closed", "conn", tossilog.Text(conn.RemoteAddr()))
 	}()
 
 	for {
@@ -383,30 +388,30 @@ func handleConnection(conn *sctp.SCTPConn, bufsize uint32, handler NGAPHandler) 
 		if err != nil {
 			switch err {
 			case io.EOF, io.ErrUnexpectedEOF:
-				logger.NgapLog.Debugf("connection[addr: %+v] closed by peer (EOF)", conn.RemoteAddr())
+				logger.NgapLog.Debugw("Connection[addr] closed by peer (EOF)", "conn", tossilog.Lazy(conn.RemoteAddr()))
 				return
 			case syscall.EAGAIN:
-				logger.NgapLog.Debugln("SCTP read timeout")
+				logger.NgapLog.Debugw("SCTP read timeout")
 				// Timeout is set via SO_RCVTIMEO socket option, no need to reset
 				continue
 			case syscall.EINTR:
-				logger.NgapLog.Debugf("SCTPRead interrupted: %+v", err)
+				logger.NgapLog.Debugw("SCTPRead interrupted", "error", err)
 				continue
 			case syscall.ECONNRESET:
-				logger.NgapLog.Infof("connection[addr: %+v] reset by peer", conn.RemoteAddr())
+				logger.NgapLog.Infow("Connection[addr] reset by peer", "conn", tossilog.Text(conn.RemoteAddr()))
 				return
 			case syscall.ENOTCONN:
-				logger.NgapLog.Infof("connection[addr: %+v] not connected", conn.RemoteAddr())
+				logger.NgapLog.Infow("Connection[addr] not connected", "conn", tossilog.Text(conn.RemoteAddr()))
 				return
 			default:
-				logger.NgapLog.Errorf("handle connection[addr: %+v] error: %+v", conn.RemoteAddr(), err)
+				logger.NgapLog.Errorw("Handle connection[addr] failed", "conn", tossilog.Text(conn.RemoteAddr()), "error", err)
 				return
 			}
 		}
 
 		// Check if this is a notification (MSG_NOTIFICATION flag)
 		if info != nil && (info.Flags&sctp.MSG_NOTIFICATION) != 0 {
-			logger.NgapLog.Debugf("received connection-specific SCTP notification")
+			logger.NgapLog.Debugw("Received connection-specific SCTP notification")
 			if handler.HandleNotification != nil {
 				handler.HandleNotification(conn, buf[:n])
 			}
@@ -415,26 +420,44 @@ func handleConnection(conn *sctp.SCTPConn, bufsize uint32, handler NGAPHandler) 
 
 		// Regular message handling
 		if info == nil {
-			logger.NgapLog.Warnf("received SCTP message with nil SndRcvInfo, discarding packet")
+			logger.NgapLog.Warnw("Received SCTP message with nil SndRcvInfo, discarding packet")
 			continue
 		}
 
 		if info.PPID != ngap.PPID {
-			logger.NgapLog.Warnf("received SCTP PPID %d != %d (expected NGAP), discarding packet",
-				info.PPID, ngap.PPID)
+			logger.NgapLog.Warnw("Received SCTP PPID ! (expected NGAP), discarding packet", "ppid", info.PPID, "ppid_2", ngap.PPID)
 			continue
 		}
 
 		// Validate data length
 		if n <= 0 {
-			logger.NgapLog.Warnf("received empty SCTP packet, discarding")
+			logger.NgapLog.Warnw("Received empty SCTP packet, discarding")
 			continue
 		}
 
-		logger.NgapLog.Debugf("read %d bytes", n)
-		logger.NgapLog.Debugf("packet content: %+v", hex.Dump(buf[:n]))
+		logger.NgapLog.Debugw("Read bytes", "n", n)
+		logger.NgapLog.Debugw("Packet content", "hex", tossilog.Lazy(hex.Dump(buf[:n])))
 
 		// TODO: concurrent on per-UE message
 		handler.HandleMessage(conn, buf[:n])
 	}
+}
+
+// localAddrText writes the address a gNB reached the AMF on, "10.42.166.186:38412": the SCTP endpoint lists every
+// address it listens on, loopback and link-local ones too, which say nothing about the connection.
+func localAddrText(a net.Addr) string {
+	sa, ok := a.(*sctp.SCTPAddr)
+	if !ok || sa == nil {
+		return fmt.Sprint(a)
+	}
+	var ips []string
+	for _, ip := range sa.IPAddrs {
+		if !ip.IP.IsLoopback() && !ip.IP.IsLinkLocalUnicast() {
+			ips = append(ips, ip.IP.String())
+		}
+	}
+	if len(ips) == 0 {
+		return fmt.Sprint(a)
+	}
+	return strings.Join(ips, ",") + ":" + strconv.Itoa(sa.Port)
 }

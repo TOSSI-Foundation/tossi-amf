@@ -8,14 +8,15 @@ package producer
 
 import (
 	ctxt "context"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"net/http"
 	"os"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/omec-project/amf/consumer"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
@@ -63,7 +64,7 @@ func UeContextHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interfa
 
 // TS 29.518 5.2.2.2.3
 func HandleCreateUEContextRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Infof("Handle Create UE Context Request")
+	logger.CommLog.Infow("Handle Create UE Context Request")
 
 	createUeContextRequest := request.Body.(models.CreateUEContextRequest)
 	ueContextID := request.Params["ueContextId"]
@@ -197,7 +198,7 @@ func createUEContextProcedure(ueContextID string, createUeContextRequest models.
 
 // TS 29.518 5.2.2.2.4
 func HandleReleaseUEContextRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle Release UE Context Request")
+	logger.CommLog.Infow("Release UE Context Request received")
 
 	ueContextRelease := request.Body.(models.UEContextRelease)
 	ueContextID := request.Params["ueContextId"]
@@ -229,7 +230,7 @@ func releaseUEContextProcedure(ueContextID string, ueContextRelease models.UECon
 
 	// TODO: UE is emergency registered and the SUPI is not authenticated
 	if ueContextRelease.GetSupi() != "" {
-		logger.GmmLog.Warnf("Emergency registered UE is not supported.")
+		logger.GmmLog.Warnw("Emergency registered UE is not supported")
 		problemDetails := utils.ProblemDetailsUnspecified()
 		return problemDetails
 	}
@@ -239,7 +240,7 @@ func releaseUEContextProcedure(ueContextID string, ueContextRelease models.UECon
 		return problemDetails
 	}
 
-	logger.CommLog.Debugf("Release UE Context NGAP cause: %+v", ueContextRelease.NgapCause)
+	logger.CommLog.Debugw("Release UE Context NGAP cause", "ngap_cause", tossilog.Lazy(ueContextRelease.NgapCause))
 
 	if ue, ok := amfSelf.AmfUeFindByUeContextID(ueContextID); ok {
 		// Remove() deletes the whole UE regardless of access; publish the Del first or a
@@ -256,7 +257,7 @@ func releaseUEContextProcedure(ueContextID string, ueContextRelease models.UECon
 
 // TS 29.518 5.2.2.2.1
 func HandleUEContextTransferRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle UE Context Transfer Request")
+	logger.CommLog.Infow("UE Context Transfer Request received")
 
 	ueContextTransferRequest := request.Body.(models.UEContextTransferRequest)
 	ueContextID := request.Params["ueContextId"]
@@ -358,7 +359,7 @@ func ueContextTransferProcedure(ueContextID string, ueContextTransferRequest mod
 		ueContextTransferRspData.SetUeRadioCapability(*n2InfoContent)
 		tmpFile, err := createTempBinaryFile([]byte(ue.UeRadioCapability))
 		if err != nil {
-			logger.ProducerLog.Errorf("create binaryDataN2Information failed: %+v", err)
+			logger.ProducerLog.Errorw("Create binaryDataN2Information failed", "error", err)
 			problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 			return nil, problemDetails
 		}
@@ -392,13 +393,13 @@ func ueContextTransferProcedure(ueContextID string, ueContextTransferRequest mod
 		ueContextTransferRspData.UeRadioCapability = ueRadioCapability
 		tmpFile, err := createTempBinaryFile([]byte(ue.UeRadioCapability))
 		if err != nil {
-			logger.ProducerLog.Errorf("create binaryDataN2Information failed: %+v", err)
+			logger.ProducerLog.Errorw("Create binaryDataN2Information failed", "error", err)
 			problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 			return nil, problemDetails
 		}
 		ueContextTransferResponse.BinaryDataN2Information = &tmpFile
 	default:
-		logger.ProducerLog.Warnf("Invalid Transfer Reason: %+v", ueContextTransferReqData.GetReason())
+		logger.ProducerLog.Warnw("Invalid Transfer Reason", "reason", tossilog.Text(ueContextTransferReqData.GetReason()))
 		problemDetails := utils.ProblemDetailsWithInvalidParams(
 			"Mandatory IE incorrect",
 			http.StatusForbidden,
@@ -494,7 +495,7 @@ func buildAmPolicyReqTriggers(triggers []models.RequestTrigger) (amPolicyReqTrig
 
 // TS 29.518 5.2.2.6
 func HandleAssignEbiDataRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle Assign Ebi Data Request")
+	logger.CommLog.Infow("Assign Ebi Data Request received")
 
 	assignEbiData := request.Body.(models.AssignEbiData)
 	ueContextID := request.Params["ueContextId"]
@@ -548,7 +549,7 @@ func assignEbiDataProcedure(ueContextID string, assignEbiData models.AssignEbiDa
 		assignedEbiData.SetPduSessionId(assignEbiData.GetPduSessionId())
 		return assignedEbiData, nil
 	} else {
-		logger.ProducerLog.Errorf("no SM context found for PDU session ID %d", assignEbiData.GetPduSessionId())
+		logger.ProducerLog.Errorw("No SM context found for PDU session ID", "pdu_session_id", assignEbiData.GetPduSessionId())
 		problemDetails := utils.ProblemDetailsContextNotFound("SM context not found")
 		return nil, problemDetails
 	}
@@ -556,7 +557,7 @@ func assignEbiDataProcedure(ueContextID string, assignEbiData models.AssignEbiDa
 
 // HandleRegistrationStatusUpdateRequest TS 29.518 5.2.2.2.2
 func HandleRegistrationStatusUpdateRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle Registration Status Update Request")
+	logger.CommLog.Infow("Registration Status Update Request received")
 
 	ueRegStatusUpdateReqData, ok := request.Body.(models.UeRegStatusUpdateReqData)
 	if !ok {
@@ -627,23 +628,23 @@ func registrationStatusUpdateProcedure(ctx ctxt.Context, ueContextID string, ueR
 				// reads it before it builds anything. This procedure runs on the UE's
 				// event-channel goroutine, which has no recover, so handing the nil pointer
 				// on would end the process rather than the request.
-				ue.ProducerLog.Errorf("SmContext[PDU Session ID:%d] not found, nothing to release", pduSessionId)
+				ue.ProducerLog.Errorw("SmContext[PDU Session ID] not found, nothing to release", "pdu_session_id", pduSessionId)
 				continue
 			}
 			problem, err := consumer.SendReleaseSmContextRequest(ue, smContext, causeAll, "", nil)
 			if problem != nil {
-				logger.GmmLog.Errorf("Release SmContext[pduSessionId: %d] Failed Problem[%+v]", pduSessionId, problem)
+				logger.GmmLog.Errorw("Release SmContext[pduSessionId] Failed Problem", "pdu_session_id", pduSessionId, "problem", tossilog.Text(problem))
 			} else if err != nil {
-				logger.GmmLog.Errorf("Release SmContext[pduSessionId: %d] Error[%v]", pduSessionId, err.Error())
+				logger.GmmLog.Errorw("Release SmContext[pduSessionId] failed", "pdu_session_id", pduSessionId, "error", err)
 			}
 		}
 
 		if ueRegStatusUpdateReqData.GetPcfReselectedInd() {
 			problem, err := consumer.AMPolicyControlDelete(ctx, ue)
 			if problem != nil {
-				logger.GmmLog.Errorf("AM Policy Control Delete Failed Problem[%+v]", problem)
+				logger.GmmLog.Errorw("AM Policy Control Delete Failed Problem", "problem", tossilog.Text(problem))
 			} else if err != nil {
-				logger.GmmLog.Errorf("AM Policy Control Delete Error[%v]", err.Error())
+				logger.GmmLog.Errorw("AM Policy Control Delete failed", "error", err)
 			}
 		}
 
@@ -653,7 +654,7 @@ func registrationStatusUpdateProcedure(ctx ctxt.Context, ueContextID string, ueR
 		ue.Remove()
 	} else {
 		// NOT_TRANSFERRED
-		logger.CommLog.Debug("[AMF] RegistrationStatusUpdate: NOT_TRANSFERRED")
+		logger.CommLog.Debugw("RegistrationStatusUpdate: NOT_TRANSFERRED")
 	}
 
 	ueRegStatusUpdateRspData.RegStatusTransferComplete = true

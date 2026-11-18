@@ -8,11 +8,12 @@ package consumer
 import (
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Nnrf_NFDiscovery"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/util"
@@ -115,9 +116,9 @@ func SendNfDiscoveryToNrf(ctx context.Context, nrfUri string, targetNfType, requ
 			}
 			nrfSubData, problemDetails, err1 := SendCreateSubscription(ctx, nrfUri, nrfSubscriptionData)
 			if problemDetails != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription to NRF, Problem[%+v]", problemDetails)
+				logger.ConsumerLog.Errorw("SendCreateSubscription to NRF", "problem_details", tossilog.Text(problemDetails))
 			} else if err1 != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription Error[%+v]", err1)
+				logger.ConsumerLog.Errorw("SendCreateSubscription failed", "error", err1)
 			} else if nrfSubData != nil {
 				amfSelf.NfStatusSubscriptions.Store(nfProfile.GetNfInstanceId(), nrfSubData.GetSubscriptionId())
 			}
@@ -179,9 +180,9 @@ func SendNfDiscoveryToNrfCacheQuery(ctx context.Context, nrfUri string, targetNf
 			}
 			nrfSubData, problemDetails, err1 := SendCreateSubscription(ctx, nrfUri, nrfSubscriptionData)
 			if problemDetails != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription to NRF, Problem[%+v]", problemDetails)
+				logger.ConsumerLog.Errorw("SendCreateSubscription to NRF", "problem_details", tossilog.Text(problemDetails))
 			} else if err1 != nil {
-				logger.ConsumerLog.Errorf("SendCreateSubscription Error[%+v]", err1)
+				logger.ConsumerLog.Errorw("SendCreateSubscription failed", "error", err1)
 			} else if nrfSubData != nil {
 				amfSelf.NfStatusSubscriptions.Store(nfProfile.GetNfInstanceId(), nrfSubData.GetSubscriptionId())
 			}
@@ -211,7 +212,7 @@ func SearchUdmSdmInstance(ctx context.Context, ue *amf_context.AmfUe, nrfUri str
 	ue.NudmSDMUri = sdmUri
 	if ue.NudmSDMUri == "" {
 		err := fmt.Errorf("AMF can not select an UDM by NRF")
-		logger.ConsumerLog.Errorln(err.Error())
+		logger.ConsumerLog.Errorw("Search UDM SDM instance failed", "error", err)
 		return err
 	}
 	return nil

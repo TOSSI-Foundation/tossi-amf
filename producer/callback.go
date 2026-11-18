@@ -9,18 +9,19 @@ package producer
 import (
 	ctxt "context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 	"reflect"
 	"strconv"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	nrfCache "github.com/Shiva-Marshall/Tossi-libs/openapi/nrfcache"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/omec-project/amf/consumer"
 	"github.com/omec-project/amf/context"
 	gmm_message "github.com/omec-project/amf/gmm/message"
@@ -35,7 +36,7 @@ func SmContextHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interfa
 	case models.SmContextStatusNotification:
 		var pduSessionID int
 		if pduSessionIDTmp, err := strconv.Atoi(s2); err != nil {
-			logger.ProducerLog.Warnf("PDU Session ID atoi failed: %+v", err)
+			logger.ProducerLog.Warnw("PDU Session ID atoi failed", "error", err)
 		} else {
 			pduSessionID = pduSessionIDTmp
 		}
@@ -55,7 +56,7 @@ func SmContextHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interfa
 func HandleSmContextStatusNotify(request *httpwrapper.Request) *httpwrapper.Response {
 	var ue *context.AmfUe
 	var ok bool
-	logger.ProducerLog.Infoln("[AMF] handle SmContext Status Notify")
+	logger.ProducerLog.Infow("Handle SmContext Status Notify")
 
 	guti := request.Params["guti"]
 	pduSessionIDString := request.Params["pduSessionId"]
@@ -101,11 +102,10 @@ func SmContextStatusNotifyProcedure(ctx ctxt.Context, guti string, pduSessionID 
 	}
 
 	if smContextStatusNotification.StatusInfo.ResourceStatus == models.RESOURCESTATUS_RELEASED {
-		ue.ProducerLog.Debugf("release PDU Session[%d] (Cause: %s)", pduSessionID,
-			smContextStatusNotification.StatusInfo.Cause)
+		ue.ProducerLog.Debugw("Release PDU Session (Cause)", "pdu_session_id", pduSessionID, "cause", smContextStatusNotification.StatusInfo.Cause)
 
 		if smContext.PduSessionIDDuplicated() {
-			ue.ProducerLog.Debugf("resume establishing PDU Session[%d]", pduSessionID)
+			ue.ProducerLog.Debugw("Resume establishing PDU Session", "pdu_session_id", pduSessionID)
 			smContext.SetDuplicatedPduSessionID(false)
 			go func() {
 				var (
@@ -122,7 +122,7 @@ func SmContextStatusNotifyProcedure(ctx ctxt.Context, guti string, pduSessionID 
 					if allowedNssai := ue.GetAllowedNssai(anType); allowedNssai != nil {
 						snssai = allowedNssai[0].AllowedSnssai
 					} else {
-						ue.GmmLog.Errorln("UE doesn't have allowedNssai")
+						ue.GmmLog.Errorw("UE doesn't have allowedNssai")
 						return
 					}
 				}
@@ -148,7 +148,7 @@ func SmContextStatusNotifyProcedure(ctx ctxt.Context, guti string, pduSessionID 
 
 				newSmContext, cause, err := consumer.SelectSmf(ctx, ue, anType, pduSessionID, snssai, dnn)
 				if err != nil {
-					logger.CallbackLog.Error(err)
+					logger.CallbackLog.Errorw("SM context status notify procedure failed", "error", err)
 					gmm_message.SendDLNASTransport(ue.GetRanUe(anType), anType,
 						nasMessage.PayloadContainerTypeN1SMInfo,
 						smContext.ULNASTransport().GetPayloadContainerContents(), pduSessionID, cause, nil, 0)
@@ -160,16 +160,17 @@ func SmContextStatusNotifyProcedure(ctx ctxt.Context, guti string, pduSessionID 
 				if response != nil {
 					newSmContext.SetSmContextRef(smContextRef)
 					newSmContext.SetUserLocation(ue.GetLocation())
-					ue.GmmLog.Infof("create smContext[pduSessionID: %d] Success", pduSessionID)
+					ue.GmmLog.Infow("PDU session context created at the SMF", ue.LogFacts("pdu_session_id", pduSessionID,
+						"dnn", newSmContext.Dnn(), "slice", context.SnssaiText(newSmContext.Snssai()), "smf", newSmContext.SmfID())...)
 					ue.StoreSmContext(pduSessionID, newSmContext)
 					// TODO: handle response(response N2SmInfo to RAN if exists)
 				} else if errResponse != nil {
-					ue.ProducerLog.Warnf("PDU Session Establishment Request is rejected by SMF[pduSessionId:%d]", pduSessionID)
+					ue.ProducerLog.Warnw("PDU Session Establishment Request is rejected by SMF[pduSessionId]", "pdu_session_id", pduSessionID)
 					var binaryDataN1SmMessage []byte
 					if n1File := errResponse.GetBinaryDataN1SmMessage(); n1File != nil {
 						data, readErr := util.ReadAndCleanupBinaryTempFile(n1File)
 						if readErr != nil {
-							ue.ProducerLog.Errorf("read binaryDataN1SmMessage failed: %+v", readErr)
+							ue.ProducerLog.Errorw("Read binaryDataN1SmMessage failed", "error", readErr)
 						} else {
 							binaryDataN1SmMessage = data
 						}
@@ -177,15 +178,15 @@ func SmContextStatusNotifyProcedure(ctx ctxt.Context, guti string, pduSessionID 
 					// The SMF can refuse without attaching a reject, and an empty payload
 					// container is not a message the UE can act on.
 					if len(binaryDataN1SmMessage) == 0 {
-						ue.ProducerLog.Warnf("SMF rejection carries no N1 SM message[pduSessionId:%d]", pduSessionID)
+						ue.ProducerLog.Warnw("The SMF's rejection carries no message for the UE", "pdu_session_id", pduSessionID)
 					} else {
 						gmm_message.SendDLNASTransport(ue.GetRanUe(anType), anType,
 							nasMessage.PayloadContainerTypeN1SMInfo, binaryDataN1SmMessage, pduSessionID, 0, nil, 0)
 					}
 				} else if err != nil {
-					ue.ProducerLog.Errorf("failed to create smContext[pduSessionID: %d], Error[%s]", pduSessionID, err.Error())
+					ue.ProducerLog.Errorw("Failed to create smContext[pduSessionID] failed", "pdu_session_id", pduSessionID, "error", err)
 				} else {
-					ue.ProducerLog.Errorf("failed to create smContext[pduSessionID: %d], Error[%v]", pduSessionID, problemDetail)
+					ue.ProducerLog.Errorw("Failed to create smContext[pduSessionID], Error", "pdu_session_id", pduSessionID, "problem_detail", tossilog.Text(problemDetail))
 				}
 				smContext.DeleteULNASTransport()
 			}()
@@ -207,7 +208,7 @@ func SmContextStatusNotifyProcedure(ctx ctxt.Context, guti string, pduSessionID 
 func HandleAmPolicyControlUpdateNotifyUpdate(request *httpwrapper.Request) *httpwrapper.Response {
 	var ue *context.AmfUe
 	var ok bool
-	logger.ProducerLog.Infoln("handle AM Policy Control Update Notify [Policy update notification]")
+	logger.ProducerLog.Infow("Handle AM Policy Control Update Notify [Policy update notification]")
 
 	polAssoID := request.Params["polAssoId"]
 	policyUpdate := request.Body.(models.PolicyUpdate)
@@ -275,7 +276,7 @@ func AmPolicyControlUpdateNotifyUpdateProcedure(polAssoID string,
 			} else {
 				message, err := gmm_message.BuildConfigurationUpdateCommand(ue, models.ACCESSTYPE__3_GPP_ACCESS, nil)
 				if err != nil {
-					logger.GmmLog.Errorf("Build Configuration Update Command Failed : %s", err.Error())
+					logger.GmmLog.Errorw("Build Configuration Update Command Failed", "error", err)
 					return
 				}
 
@@ -286,7 +287,7 @@ func AmPolicyControlUpdateNotifyUpdateProcedure(polAssoID string,
 
 				pkg, err := ngap_message.BuildPaging(ue, nil, false)
 				if err != nil {
-					logger.NgapLog.Errorf("Build Paging failed : %s", err.Error())
+					logger.NgapLog.Errorw("Build Paging failed", "error", err)
 					return
 				}
 				ngap_message.SendPaging(ue, pkg)
@@ -299,7 +300,7 @@ func AmPolicyControlUpdateNotifyUpdateProcedure(polAssoID string,
 // TS 29.507 4.2.4.3
 func HandleAmPolicyControlUpdateNotifyTerminate(request *httpwrapper.Request) *httpwrapper.Response {
 	var ue *context.AmfUe
-	logger.ProducerLog.Infoln("handle AM Policy Control Update Notify [Request for termination of the policy association]")
+	logger.ProducerLog.Infow("Handle AM Policy Control Update Notify [Request for termination of the policy association]")
 
 	polAssoID := request.Params["polAssoId"]
 	terminationNotification := request.Body.(models.TerminationNotification)
@@ -337,15 +338,15 @@ func AmPolicyControlUpdateNotifyTerminateProcedure(ctx ctxt.Context, polAssoID s
 		return problemDetails
 	}
 
-	logger.CallbackLog.Infof("Cause of AM Policy termination[%+v]", terminationNotification.Cause)
+	logger.CallbackLog.Infow("Cause of AM Policy termination", "cause", tossilog.Text(terminationNotification.Cause))
 
 	// use go routine to write response first to ensure the order of the procedure
 	go func() {
 		problem, err := consumer.AMPolicyControlDelete(ctx, ue)
 		if problem != nil {
-			logger.ProducerLog.Errorf("AM Policy Control Delete Failed Problem[%+v]", problem)
+			logger.ProducerLog.Errorw("AM Policy Control Delete Failed Problem", "problem", tossilog.Text(problem))
 		} else if err != nil {
-			logger.ProducerLog.Errorf("AM Policy Control Delete Error[%v]", err.Error())
+			logger.ProducerLog.Errorw("AM Policy Control Delete failed", "error", err)
 		}
 	}()
 	return nil
@@ -353,7 +354,7 @@ func AmPolicyControlUpdateNotifyTerminateProcedure(ctx ctxt.Context, polAssoID s
 
 // TS 23.502 4.2.2.2.3 Registration with AMF re-allocation
 func HandleN1MessageNotify(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ProducerLog.Infoln("[AMF] handle N1 Message Notify")
+	logger.ProducerLog.Infow("Handle N1 Message Notify")
 
 	n1MessageNotify := request.Body.(models.N1MessageNotifyRequest)
 
@@ -366,7 +367,7 @@ func HandleN1MessageNotify(request *httpwrapper.Request) *httpwrapper.Response {
 }
 
 func N1MessageNotifyProcedure(n1MessageNotify models.N1MessageNotifyRequest) *models.ProblemDetails {
-	logger.ProducerLog.Debugf("n1MessageNotify: %+v", n1MessageNotify)
+	logger.ProducerLog.Debugw("N1MessageNotify", "n1_message_notify", tossilog.Lazy(n1MessageNotify))
 
 	amfSelf := context.AMF_Self()
 
@@ -415,7 +416,7 @@ func N1MessageNotifyProcedure(n1MessageNotify models.N1MessageNotifyRequest) *mo
 
 		nasPdu, err := util.ReadAndCleanupBinaryTempFile(n1MessageNotify.GetBinaryDataN1Message())
 		if err != nil {
-			logger.ProducerLog.Errorf("read N1 Message Failed: %+v", err)
+			logger.ProducerLog.Errorw("Read N1 Message Failed", "error", err)
 		}
 		nas.HandleNAS(ctxt.Background(), ranUe, ngapType.ProcedureCodeInitialUEMessage, nasPdu)
 	}()
@@ -423,7 +424,7 @@ func N1MessageNotifyProcedure(n1MessageNotify models.N1MessageNotifyRequest) *mo
 }
 
 func HandleNfSubscriptionStatusNotify(ctx ctxt.Context, request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ProducerLog.Debugln("[AMF] handle NF Status Notify")
+	logger.ProducerLog.Debugw("Handle NF Status Notify")
 
 	notificationData := request.Body.(models.NotificationData)
 
@@ -436,7 +437,7 @@ func HandleNfSubscriptionStatusNotify(ctx ctxt.Context, request *httpwrapper.Req
 }
 
 func NfSubscriptionStatusNotifyProcedure(ctx ctxt.Context, notificationData models.NotificationData) *models.ProblemDetails {
-	logger.ProducerLog.Debugf("NfSubscriptionStatusNotify: %+v", notificationData)
+	logger.ProducerLog.Debugw("NfSubscriptionStatusNotify", "nf_subscription_status_notify", tossilog.Lazy(notificationData))
 
 	if notificationData.Event == "" || notificationData.NfInstanceUri == "" {
 		problemDetails := utils.ProblemDetailsMandatoryIeMissing("Missing IE [Event]/[NfInstanceUri] in NotificationData")
@@ -444,27 +445,27 @@ func NfSubscriptionStatusNotifyProcedure(ctx ctxt.Context, notificationData mode
 	}
 	nfInstanceId := notificationData.NfInstanceUri[strings.LastIndex(notificationData.NfInstanceUri, "/")+1:]
 
-	logger.ProducerLog.Infof("Received Subscription Status Notification from NRF: %v", notificationData.Event)
+	logger.ProducerLog.Infow("NF status notification from the NRF", "event", notificationData.Event)
 	// If nrf caching is enabled, go ahead and delete the entry from the cache.
 	// This will force the amf to do nf discovery and get the updated nf profile from the nrf.
 	if notificationData.Event == models.NOTIFICATIONEVENTTYPE_NF_DEREGISTERED {
 		if context.AMF_Self().EnableNrfCaching {
 			ok := nrfCache.RemoveNfProfileFromNrfCache(nfInstanceId)
-			logger.ProducerLog.Debugf("nfinstance %v deleted from cache: %v", nfInstanceId, ok)
+			logger.ProducerLog.Debugw("Nfinstance deleted from cache", "nf_instance", tossilog.Lazy(nfInstanceId), "ok", tossilog.Lazy(ok))
 		}
 		if subscriptionId, ok := context.AMF_Self().NfStatusSubscriptions.Load(nfInstanceId); ok {
-			logger.ConsumerLog.Debugf("SubscriptionId of nfInstance %v is %v", nfInstanceId, subscriptionId.(string))
+			logger.ConsumerLog.Debugw("SubscriptionId is", "nf_instance", tossilog.Lazy(nfInstanceId), "string", tossilog.Lazy(subscriptionId.(string)))
 			problemDetails, err := consumer.SendRemoveSubscription(ctx, subscriptionId.(string))
 			if problemDetails != nil {
-				logger.ConsumerLog.Errorf("Remove NF Subscription Failed Problem[%+v]", problemDetails)
+				logger.ConsumerLog.Errorw("Remove NF Subscription Failed Problem", "problem_details", tossilog.Text(problemDetails))
 			} else if err != nil {
-				logger.ConsumerLog.Errorf("Remove NF Subscription Error[%+v]", err)
+				logger.ConsumerLog.Errorw("Remove NF Subscription failed", "error", err)
 			} else {
-				logger.ConsumerLog.Infoln("[AMF] Remove NF Subscription successful")
+				logger.ConsumerLog.Infow("Remove NF Subscription successful")
 				context.AMF_Self().NfStatusSubscriptions.Delete(nfInstanceId)
 			}
 		} else {
-			logger.ProducerLog.Infof("nfinstance %v not found in map", nfInstanceId)
+			logger.ProducerLog.Infow("NF instance not known here", "nf_instance", nfInstanceId)
 		}
 	}
 
@@ -472,7 +473,7 @@ func NfSubscriptionStatusNotifyProcedure(ctx ctxt.Context, notificationData mode
 }
 
 func HandleDeregistrationNotification(ctx ctxt.Context, request *httpwrapper.Request) *httpwrapper.Response {
-	logger.ProducerLog.Infoln("handle Deregistration Notification")
+	logger.ProducerLog.Infow("Handle Deregistration Notification")
 	deregistrationData := request.Body.(models.DeregistrationData)
 
 	switch deregistrationData.DeregReason {
@@ -481,7 +482,7 @@ func HandleDeregistrationNotification(ctx ctxt.Context, request *httpwrapper.Req
 		if supi, exists := request.Params["supi"]; exists {
 			reqUri := request.URL.RequestURI()
 			if ue, ok := amfSelf.AmfUeFindBySupi(supi); ok {
-				logger.ProducerLog.Debugln("amf ue found: ", ue.GetSupi())
+				logger.ProducerLog.Debugw("Amf ue found", "supi", tossilog.Lazy(ue.GetSupi()))
 				sbiMsg := context.SbiMsg{
 					UeContextId: ue.GetSupi(),
 					ReqUri:      reqUri,

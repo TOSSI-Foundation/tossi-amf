@@ -18,13 +18,14 @@ package communication
 
 import (
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 	"strings"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer"
@@ -33,13 +34,13 @@ import (
 // Post /ue-contexts/:ueContextId/n1-n2-messages
 // Namf_Communication N1N2 Message Transfer (UE Specific) service Operation
 func HTTPN1N2MessageTransfer(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Post /ue-contexts/:ueContextId/n1-n2-messages")
+	logger.CommLog.Infow("Request received", "route", "POST /ue-contexts/:ueContextId/n1-n2-messages")
 	var n1n2MessageTransferRequest models.N1N2MessageTransferRequest
 	n1n2MessageTransferRequest.JsonData = models.NewN1N2MessageTransferReqData()
 
 	requestBody, err := c.GetRawData()
 	if err != nil {
-		logger.CommLog.Errorf("Get Request Body error: %+v", err)
+		logger.CommLog.Errorw("Get Request Body failed", "error", err)
 		problemDetail := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetail)
 		return
@@ -59,7 +60,7 @@ func HTTPN1N2MessageTransfer(c *gin.Context) {
 	if err != nil {
 		problemDetail := "[Request Body] " + err.Error()
 		rsp := utils.ProblemDetailsMalformedRequestSyntax(problemDetail)
-		logger.CommLog.Errorln(problemDetail)
+		logger.CommLog.Errorw("N1N2 message transfer failed", "problem_detail", tossilog.Text(problemDetail))
 		c.JSON(http.StatusBadRequest, rsp)
 		return
 	}
@@ -75,7 +76,7 @@ func HTTPN1N2MessageTransfer(c *gin.Context) {
 	}
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CommLog.Errorln(err)
+		logger.CommLog.Errorw("N1N2 message transfer failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {

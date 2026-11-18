@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	openapiUtils "github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	openapiUtils "github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 )
 
 func TestPurgeUEContextProblemDetailsResponse(t *testing.T) {

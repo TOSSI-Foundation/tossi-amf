@@ -6,11 +6,12 @@ package oam
 
 import (
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	openapiUtils "github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	openapiUtils "github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
@@ -62,7 +63,7 @@ func HTTPPurgeUEContext(c *gin.Context) {
 				c.JSON(http.StatusOK, nil)
 			}
 		} else {
-			logger.ProducerLog.Errorln("No Ue found by the provided supi")
+			logger.ProducerLog.Errorw("No Ue found by the provided supi")
 			c.JSON(http.StatusNotFound, nil)
 		}
 	}
@@ -72,7 +73,7 @@ func HTTPAmfInstanceDown(c *gin.Context) {
 	setCorsHeader(c)
 
 	nfId, _ := c.Params.Get("nfid")
-	logger.ProducerLog.Infof("AMF Instance Down Notification from NRF: %v", nfId)
+	logger.ProducerLog.Infow("AMF Instance Down Notification", "nrf", tossilog.Text(nfId))
 	req := httpwrapper.NewRequest(c.Request, nil)
 	if nfInstanceId, exists := c.Params.Get("nfid"); exists {
 		req.Params["nfid"] = nfInstanceId

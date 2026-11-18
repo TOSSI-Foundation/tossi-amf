@@ -19,9 +19,9 @@ package communication
 import (
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/producer"
@@ -30,7 +30,7 @@ import (
 // Delete /ue-contexts/:ueContextId/n1-n2-messages/subscriptions/:subscriptionId
 // Namf_Communication N1N2 Message UnSubscribe (UE Specific) service Operation
 func HTTPN1N2MessageUnSubscribe(c *gin.Context) {
-	logger.CommLog.Infoln("Handle Delete /ue-contexts/:ueContextId/n1-n2-messages/subscriptions/:subscriptionId")
+	logger.CommLog.Infow("Request received", "route", "DELETE /ue-contexts/:ueContextId/n1-n2-messages/subscriptions/:subscriptionId")
 	req := httpwrapper.NewRequest(c.Request, nil)
 	req.Params["ueContextId"] = c.Params.ByName("ueContextId")
 	req.Params["subscriptionId"] = c.Params.ByName("subscriptionId")
@@ -39,7 +39,7 @@ func HTTPN1N2MessageUnSubscribe(c *gin.Context) {
 
 	responseBody, err := openapi.SetBody(rsp.Body, "application/json")
 	if err != nil {
-		logger.CommLog.Errorln(err)
+		logger.CommLog.Errorw("N1N2 message un subscribe failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		c.JSON(http.StatusInternalServerError, problemDetails)
 	} else {

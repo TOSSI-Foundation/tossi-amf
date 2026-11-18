@@ -12,12 +12,12 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/aper"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/aper"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/omec-project/amf/context"
 	gmm_message "github.com/omec-project/amf/gmm/message"
 	"github.com/omec-project/amf/logger"
@@ -52,7 +52,7 @@ func HandleN1N2MessageTransferRequest(request *httpwrapper.Request) *httpwrapper
 	var ue *context.AmfUe
 	var ok bool
 	var problemDetails *models.ProblemDetails
-	logger.ProducerLog.Infoln("handle N1N2 Message Transfer Request")
+	logger.ProducerLog.Infow("Handle N1N2 Message Transfer Request")
 
 	n1n2MessageTransferRequest := request.Body.(models.N1N2MessageTransferRequest)
 	ueContextID := request.Params["ueContextId"]
@@ -68,7 +68,7 @@ func HandleN1N2MessageTransferRequest(request *httpwrapper.Request) *httpwrapper
 	// If EventChannel is nil (e.g. UE context restored from DB after restart),
 	// call the procedure directly — it already handles CM-IDLE/paging correctly.
 	if ue.EventChannel == nil {
-		logger.ProducerLog.Warnln("EventChannel is nil for UE, invoking N1N2MessageTransferProcedure directly")
+		logger.ProducerLog.Warnw("EventChannel is nil for UE, invoking N1N2MessageTransferProcedure directly")
 		rspData, locHeader, pd, txErr := N1N2MessageTransferProcedure(ueContextID, reqUri, n1n2MessageTransferRequest)
 		if pd != nil {
 			return httpwrapper.NewResponse(int(pd.GetStatus()), nil, pd)
@@ -171,7 +171,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 		if binaryDataN2Information := n1n2MessageTransferRequest.GetBinaryDataN2Information(); binaryDataN2Information != nil {
 			binaryN2Info, err := util.ReadAndCleanupBinaryTempFile(binaryDataN2Information)
 			if err != nil {
-				ue.ProducerLog.Errorf("read binaryDataN2Information failed: %+v", err)
+				ue.ProducerLog.Errorw("Read binaryDataN2Information failed", "error", err)
 				n2Info = nil
 			} else {
 				n2Info = binaryN2Info
@@ -184,7 +184,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 		if binaryDataN1Message := n1n2MessageTransferRequest.GetBinaryDataN1Message(); binaryDataN1Message != nil {
 			binaryN1Msg, err := util.ReadAndCleanupBinaryTempFile(binaryDataN1Message)
 			if err != nil {
-				ue.ProducerLog.Errorf("read binaryDataN1Message failed: %+v", err)
+				ue.ProducerLog.Errorw("Read binaryDataN1Message failed", "error", err)
 				n1Msg = nil
 			} else {
 				n1Msg = binaryN1Msg
@@ -192,19 +192,23 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 		}
 	}
 
-	ue.ProducerLog.Debugf(
-		"decoded N1N2 transfer request: hasN1Container=%t hasN2Container=%t n1Len=%d n2Len=%d pduSessionId=%d",
-		requestData.N1MessageContainer != nil,
-		requestData.N2InfoContainer != nil,
-		len(n1Msg),
-		len(n2Info),
-		requestData.GetPduSessionId(),
-	)
+	ue.ProducerLog.Debugw("Decoded N1N2 transfer request hasN2Container n1Len n2Len pduSessionId", "has_n1_container", requestData.N1MessageContainer != nil, "has_n2_container", requestData.N2InfoContainer != nil, "n1_msg_count", len(n1Msg), "n2_info_count", len(n2Info), "pdu_session_id", requestData.GetPduSessionId())
+
+	// An N1 container whose bytes never arrived -- a binary part the multipart decoder could not bind, because it
+	// had neither the name nor the Content-ID binaryDataN1Message -- leaves nothing to send. Without this the
+	// request fell through the connected branch, which sends only what it has, into the idle one: a connected UE
+	// was paged and the sender told to wait for it.
+	if requestData.N1MessageContainer != nil && len(n1Msg) == 0 && len(n2Info) == 0 {
+		ue.ProducerLog.Warnw("N1N2 message transfer refused: the N1 message container has no content",
+			"n1_message_class", requestData.N1MessageContainer.GetN1MessageClass())
+		problemDetails = utils.ProblemDetailsMandatoryIeMissing("binaryDataN1Message missing for n1MessageContainer")
+		return nil, "", problemDetails, nil
+	}
 
 	if requestData.N1MessageContainer != nil {
 		switch requestData.N1MessageContainer.GetN1MessageClass() {
 		case models.N1MESSAGECLASS_SM:
-			ue.ProducerLog.Debugf("receive N1 SM Message (PDU Session ID: %d)", requestData.GetPduSessionId())
+			ue.ProducerLog.Debugw("Receive N1 SM Message (PDU Session ID)", "pdu_session_id", requestData.GetPduSessionId())
 			n1MsgType = nasMessage.PayloadContainerTypeN1SMInfo
 			if smContext, ok = ue.SmContextFindByPDUSessionID(requestData.GetPduSessionId()); !ok {
 				problemDetails = utils.ProblemDetailsContextNotFound("SM context not found")
@@ -225,7 +229,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 	if requestData.N2InfoContainer != nil {
 		switch requestData.N2InfoContainer.GetN2InformationClass() {
 		case models.N2INFORMATIONCLASS_SM:
-			ue.ProducerLog.Debugf("receive N2 SM Message (PDU Session ID: %d)", requestData.GetPduSessionId())
+			ue.ProducerLog.Debugw("Receive N2 SM Message (PDU Session ID)", "pdu_session_id", requestData.GetPduSessionId())
 			if smContext == nil {
 				if smContext, ok = ue.SmContextFindByPDUSessionID(requestData.GetPduSessionId()); !ok {
 					problemDetails = utils.ProblemDetailsContextNotFound("SM context not found")
@@ -234,11 +238,21 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 					anType = smContext.AccessType()
 				}
 			}
+		case models.N2INFORMATIONCLASS_NRPPA:
+			ue.ProducerLog.Debugw("N2 NRPPa information received")
 		default:
-			ue.ProducerLog.Warnf("N2 Information type [%s] is not supported", requestData.N2InfoContainer.GetN2InformationClass())
+			ue.ProducerLog.Warnw("N2 Information type is not supported", "n2_information_class", requestData.N2InfoContainer.GetN2InformationClass())
 			problemDetails = utils.ProblemDetailsWithCause("Not implemented", http.StatusNotImplemented, "N2 Information type not supported", utils.CauseNotImplemented)
 			return nil, "", problemDetails, nil
 		}
+	}
+
+	lcs, lcsProblem := checkLcsTransfer(ue, ueContextID, requestData)
+	if lcsProblem != nil {
+		return nil, "", lcsProblem, nil
+	}
+	if lcs != nil {
+		anType = lcsAccessType(lcs, requestData)
 	}
 
 	onGoing := ue.GetOnGoing(anType)
@@ -273,10 +287,18 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 		// the time this acts on it, so the read has to be checked on its own terms.
 		ranUe := ue.GetRanUe(anType)
 		if ranUe == nil {
-			ue.ProducerLog.Warnln("UE's RAN connection was released while transferring; cannot transfer")
+			ue.ProducerLog.Warnw("UE's RAN connection was released while transferring; cannot transfer")
 			problemDetails = utils.ProblemDetailsSystemFailure("UE has no RAN connection")
 
 			return nil, "", problemDetails, nil
+		}
+
+		if lcs != nil {
+			if problemDetails = sendLcsTransfer(ranUe, anType, lcs, n1Msg, n2Info); problemDetails != nil {
+				return nil, "", problemDetails, nil
+			}
+			n1n2MessageTransferRspData = models.NewN1N2MessageTransferRspData(models.N1N2MESSAGETRANSFERCAUSE_N1_N2_TRANSFER_INITIATED)
+			return n1n2MessageTransferRspData, "", nil, nil
 		}
 
 		var (
@@ -286,12 +308,12 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 		if n1Msg != nil {
 			nasPdu, err = gmm_message.BuildDLNASTransport(ue, anType, n1MsgType, n1Msg, uint8(requestData.GetPduSessionId()), nil, nil, 0)
 			if err != nil {
-				ue.ProducerLog.Errorf("build DL NAS Transport error: %+v", err)
+				ue.ProducerLog.Errorw("Build DL NAS Transport failed", "error", err)
 				problemDetails = utils.ProblemDetailsSystemFailure(err.Error())
 				return nil, "", problemDetails, nil
 			}
 			if n2Info == nil {
-				ue.ProducerLog.Debugln("forward N1 Message to UE")
+				ue.ProducerLog.Debugw("Forward N1 Message to UE")
 				ngap_message.SendDownlinkNasTransport(ranUe, nasPdu, nil)
 				n1n2MessageTransferRspData = models.NewN1N2MessageTransferRspData(models.N1N2MESSAGETRANSFERCAUSE_N1_N2_TRANSFER_INITIATED)
 				return n1n2MessageTransferRspData, "", nil, nil
@@ -303,7 +325,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 			smInfo := requestData.N2InfoContainer.GetSmInfo()
 			switch smInfo.N2InfoContent.GetNgapIeType() {
 			case models.NGAPIETYPE_PDU_RES_SETUP_REQ:
-				ue.ProducerLog.Debugln("AMF Transfer NGAP PDU Session Resource Setup Request from SMF")
+				ue.ProducerLog.Debugw("AMF Transfer NGAP PDU Session Resource Setup Request from SMF")
 				if ranUe.SentInitialContextSetupRequest {
 					list := ngapType.PDUSessionResourceSetupListSUReq{}
 					ngap_message.AppendPDUSessionResourceSetupListSUReq(&list, smInfo.PduSessionId, *smInfo.SNssai, nasPdu, n2Info)
@@ -318,7 +340,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 				// context.StoreContextInDB(ue)
 				return n1n2MessageTransferRspData, "", nil, nil
 			case models.NGAPIETYPE_PDU_RES_MOD_REQ:
-				ue.ProducerLog.Debugln("AMF Transfer NGAP PDU Session Resource Modify Request from SMF")
+				ue.ProducerLog.Debugw("AMF Transfer NGAP PDU Session Resource Modify Request from SMF")
 				list := ngapType.PDUSessionResourceModifyListModReq{}
 				ngap_message.AppendPDUSessionResourceModifyListModReq(&list, smInfo.PduSessionId, nasPdu, n2Info)
 				ngap_message.SendPDUSessionResourceModifyRequest(ranUe, list)
@@ -326,7 +348,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 				// context.StoreContextInDB(ue)
 				return n1n2MessageTransferRspData, "", nil, nil
 			case models.NGAPIETYPE_PDU_RES_REL_CMD:
-				ue.ProducerLog.Debugln("AMF Transfer NGAP PDU Session Resource Release Command from SMF")
+				ue.ProducerLog.Debugw("AMF Transfer NGAP PDU Session Resource Release Command from SMF")
 				list := ngapType.PDUSessionResourceToReleaseListRelCmd{}
 				ngap_message.AppendPDUSessionResourceToReleaseListRelCmd(&list, smInfo.PduSessionId, n2Info)
 				ngap_message.SendPDUSessionResourceReleaseCommand(ranUe, nasPdu, list)
@@ -334,7 +356,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 				// context.StoreContextInDB(ue)
 				return n1n2MessageTransferRspData, "", nil, nil
 			default:
-				ue.ProducerLog.Errorf("NGAP IE Type[%s] is not supported for SmInfo", smInfo.N2InfoContent.NgapIeType)
+				ue.ProducerLog.Errorw("NGAP IE Type is not supported for SmInfo", "ngap_ie_type", smInfo.N2InfoContent.NgapIeType)
 				problemDetails = utils.ProblemDetailsUnspecified()
 				return nil, "", problemDetails, nil
 			}
@@ -363,7 +385,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 
 	var n1n2MessageID int64
 	if n1n2MessageIDTmp, err := ue.N1N2MessageIDGenerator.Allocate(); err != nil {
-		ue.ProducerLog.Errorf("allocate n1n2MessageID error: %+v", err)
+		ue.ProducerLog.Errorw("Allocate n1n2MessageID failed", "error", err)
 		problemDetails = utils.ProblemDetailsSystemFailure(err.Error())
 		return n1n2MessageTransferRspData, locationHeader, problemDetails, transferErr
 	} else {
@@ -397,7 +419,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 			}
 			pkg, err := ngap_message.BuildPaging(ue, pagingPriority, false)
 			if err != nil {
-				logger.NgapLog.Errorf("build paging failed: %s", err.Error())
+				logger.NgapLog.Errorw("Build paging failed", "error", err)
 				// paging was never sent, so no T3513 will fire to clear the
 				// transient state set above; reset it so the UE is not left
 				// stuck in an OnGoingProcedurePaging conflict.
@@ -421,7 +443,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 			// the 3GPP RanUe concurrently with this SBI goroutine.
 			ranUe := ue.GetRanUe(models.ACCESSTYPE__3_GPP_ACCESS)
 			if ranUe == nil {
-				ue.ProducerLog.Warnln("UE's 3GPP RAN connection was released while transferring; cannot transfer")
+				ue.ProducerLog.Warnw("UE's 3GPP RAN connection was released while transferring; cannot transfer")
 				problemDetails = utils.ProblemDetailsSystemFailure("UE has no RAN connection")
 
 				return nil, "", problemDetails, nil
@@ -443,7 +465,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 				ue.N1N2Message = &message
 				nasMsg, err := gmm_message.BuildNotification(ue, models.ACCESSTYPE_NON_3_GPP_ACCESS)
 				if err != nil {
-					logger.GmmLog.Errorf("build notification failed: %s", err.Error())
+					logger.GmmLog.Errorw("Build notification failed", "error", err)
 					// notification was never sent; clear the transient state and
 					// surface the failure instead of replying 202 Accepted.
 					ue.N1N2Message = nil
@@ -476,7 +498,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 			}
 			pkg, err := ngap_message.BuildPaging(ue, pagingPriority, true)
 			if err != nil {
-				logger.NgapLog.Errorf("build paging failed: %s", err.Error())
+				logger.NgapLog.Errorw("Build paging failed", "error", err)
 				// paging was never sent, so no T3513 will fire to clear the
 				// transient state set above; reset it so the UE is not left
 				// stuck in an OnGoingProcedurePaging conflict.
@@ -494,7 +516,7 @@ func N1N2MessageTransferProcedure(ueContextID string, reqUri string,
 }
 
 func HandleN1N2MessageTransferStatusRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Infoln("handle N1N2Message Transfer Status Request")
+	logger.CommLog.Infow("Handle N1N2Message Transfer Status Request")
 
 	ueContextID := request.Params["ueContextId"]
 	reqUri := request.Params["reqUri"]
@@ -508,7 +530,7 @@ func HandleN1N2MessageTransferStatusRequest(request *httpwrapper.Request) *httpw
 	}
 
 	if ue.EventChannel == nil {
-		logger.CommLog.Warnln("EventChannel is nil for UE, invoking N1N2MessageTransferStatusProcedure directly")
+		logger.CommLog.Warnw("EventChannel is nil for UE, invoking N1N2MessageTransferStatusProcedure directly")
 		status, pd := N1N2MessageTransferStatusProcedure(ueContextID, reqUri)
 		if pd != nil {
 			return httpwrapper.NewResponse(int(pd.GetStatus()), nil, pd)
@@ -574,7 +596,7 @@ func HandleN1N2MessageSubscirbeRequest(request *httpwrapper.Request) *httpwrappe
 	}
 
 	if ue.EventChannel == nil {
-		logger.CommLog.Warnln("EventChannel is nil for UE, invoking N1N2MessageSubscribeProcedure directly")
+		logger.CommLog.Warnw("EventChannel is nil for UE, invoking N1N2MessageSubscribeProcedure directly")
 		createdData, pd := N1N2MessageSubscribeProcedure(ueContextID, ueN1N2InfoSubscriptionCreateData)
 		if pd != nil {
 			return httpwrapper.NewResponse(int(pd.GetStatus()), nil, pd)
@@ -619,7 +641,7 @@ func N1N2MessageSubscribeProcedure(ueContextID string,
 	ueN1N2InfoSubscriptionCreatedData := models.NewUeN1N2InfoSubscriptionCreatedDataWithDefaults()
 
 	if newSubscriptionID, err := ue.N1N2MessageSubscribeIDGenerator.Allocate(); err != nil {
-		logger.CommLog.Errorf("create subscriptionID Error: %+v", err)
+		logger.CommLog.Errorw("Create subscriptionID failed", "error", err)
 		problemDetails := utils.ProblemDetailsSystemFailure(err.Error())
 		return nil, problemDetails
 	} else {
@@ -630,7 +652,7 @@ func N1N2MessageSubscribeProcedure(ueContextID string,
 }
 
 func HandleN1N2MessageUnSubscribeRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Infoln("handle N1N2Message Unsubscribe Request")
+	logger.CommLog.Infow("Handle N1N2Message Unsubscribe Request")
 
 	ueContextID := request.Params["ueContextId"]
 	subscriptionID := request.Params["subscriptionId"]

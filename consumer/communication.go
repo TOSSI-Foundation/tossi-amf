@@ -9,15 +9,16 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/Namf_Communication"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Namf_Communication"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"go.opentelemetry.io/otel/attribute"
@@ -98,7 +99,7 @@ func buildAmPolicyReqTriggers(triggers []models.RequestTrigger) (amPolicyReqTrig
 		// 	amPolicyReqTriggers = append(amPolicyReqTriggers, models.POLICYREQTRIGGER_RFSP_INDEX_CHANGE)
 		// TODO: GA: Review the above two policies that were removed in Rel-18
 		default:
-			logger.ConsumerLog.Errorf("ignoring unknown policy trigger: %v", trigger)
+			logger.ConsumerLog.Errorw("Ignoring unknown policy trigger", "trigger", tossilog.Text(trigger))
 			continue
 		}
 	}
@@ -187,7 +188,7 @@ func UEContextTransferRequest(
 		if ueContextTransferResponse.JsonData != nil {
 			ueContextTransferRspData = ueContextTransferResponse.JsonData
 		}
-		logger.ConsumerLog.Debugf("UeContextTransferRspData: %+v", ueContextTransferRspData)
+		logger.ConsumerLog.Debugw("UeContextTransferRspData", "ue_context_transfer_rsp_data", tossilog.Lazy(ueContextTransferRspData))
 		return ueContextTransferRspData, problemDetails, nil
 	}
 
@@ -231,7 +232,7 @@ func RegistrationStatusUpdate(ctx context.Context, ue *amf_context.AmfUe, reques
 	if httpResp != nil {
 		defer func() {
 			if closeErr := httpResp.Body.Close(); closeErr != nil {
-				logger.ConsumerLog.Errorf("RegistrationStatusUpdate response body cannot close: %+v", closeErr)
+				logger.ConsumerLog.Errorw("RegistrationStatusUpdate response body cannot close", "error", closeErr)
 			}
 		}()
 	}

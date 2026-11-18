@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"os"
 	"reflect"
@@ -24,15 +25,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/security"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
-	"github.com/Shiva-Marshall/Tossi-libs/util/idgenerator"
-	mi "github.com/Shiva-Marshall/Tossi-libs/util/metricinfo"
-	"github.com/Shiva-Marshall/Tossi-libs/util/ueauth"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/security"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/idgenerator"
+	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/ueauth"
 	"github.com/bytedance/sonic"
 	"github.com/mohae/deepcopy"
 	"github.com/omec-project/amf/factory"
@@ -98,7 +99,9 @@ type AmfUe struct {
 	/* Gmm State */
 	State map[models.AccessType]*fsm.State `json:"-"`
 	/* Registration procedure related context */
-	RegistrationType5GS                uint8                           `json:"registrationType5GS,omitempty"`
+	RegistrationType5GS uint8 `json:"registrationType5GS,omitempty"`
+	// when the UE's current registration began (memory only): the TossiCore "UE registered" line says how long it took
+	RegistrationStart                  time.Time                       `json:"-"`
 	IdentityTypeUsedForRegistration    uint8                           `json:"identityTypeUsedForRegistration,omitempty"`
 	RegistrationRequest                *nasMessage.RegistrationRequest `json:"registrationRequest,omitempty"`
 	ServingAmfChanged                  bool                            `json:"servingAmfChanged,omitempty"`
@@ -159,6 +162,15 @@ type AmfUe struct {
 	AmPolicyAssociation          *models.PolicyAssociation `json:"amPolicyAssociation,omitempty"`
 	RequestTriggerLocationChange bool                      `json:"requestTriggerLocationChange,omitempty"` // true if AmPolicyAssociation.Trigger contains REQUESTTRIGGER_LOC_CH
 	ConfigurationUpdateMessage   []byte                    `json:"configurationUpdateMessage,omitempty"`
+	/* context about SMSF (SMS over NAS, TS 23.502 4.13.3) */
+	SmsfId  string `json:"smsfId,omitempty"`
+	SmsfUri string `json:"smsfUri,omitempty"`
+	// SmsAllowed is what the Registration Accept says in its "SMS allowed" bit: true only once the SMSF has
+	// accepted the UE's SMS context. Read and written on the UE's own goroutine, like PcfUri.
+	SmsAllowed bool `json:"smsAllowed,omitempty"`
+	// smsNoteReason is why SMS over NAS was last unavailable for this UE (memory only): the warning is logged
+	// once per reason, not on every registration or every uplink SMS.
+	smsNoteReason string
 	/* UeContextForHandover*/
 	HandoverNotifyUri string `json:"handoverNotifyUri,omitempty"`
 	/* N1N2Message */
@@ -208,16 +220,20 @@ type AmfUe struct {
 	AllowedNssai                      map[models.AccessType][]models.AllowedSnssai `json:"allowedNssai,omitempty"`
 	ConfiguredNssai                   []models.ConfiguredSnssai                    `json:"configuredNssai,omitempty"`
 	NetworkSlicingSubscriptionChanged bool                                         `json:"networkSlicingSubscriptionChanged,omitempty"`
+	// The NAS timers are running state, not data, so they are never stored (json:"-"). A Timer has only unexported
+	// fields: stored, it was written as {} and read back from the datastore as an empty Timer, not nil, whose Stop
+	// blocked the UE's event goroutine forever (11-10: a phone got no answer to any registration until the AMF
+	// restarted). A restored UE has no timers running, and nil says so.
 	/* T3513(Paging) */
-	T3513 *Timer `json:"t3513Value,omitempty"` // for paging
+	T3513 *Timer `json:"-"` // for paging
 	/* T3565(Notification) */
-	T3565 *Timer `json:"t3565Value,omitempty"` // for NAS Notification
+	T3565 *Timer `json:"-"` // for NAS Notification
 	/* T3560 (for authentication request/security mode command retransmission) */
-	T3560 *Timer `json:"t3560Value,omitempty"`
+	T3560 *Timer `json:"-"`
 	/* T3550 (for registration accept retransmission) */
-	T3550 *Timer `json:"t3550Value,omitempty"`
+	T3550 *Timer `json:"-"`
 	/* T3522 (for deregistration request) */
-	T3522 *Timer `json:"t3522Value,omitempty"`
+	T3522 *Timer `json:"-"`
 	/* Ue Context Release Cause */
 	ReleaseCause map[models.AccessType]*CauseAll `json:"releaseCause,omitempty"`
 	/* T3502 (Assigned by AMF, and used by UE to initialize registration procedure) */
@@ -376,14 +392,14 @@ func (ue *AmfUe) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(ue),
 	}
 	if err := sonic.Unmarshal(data, &auxCustom); err != nil {
-		logger.ContextLog.Errorln("AMFUe Unmarshal failed : ", err)
+		logger.ContextLog.Errorw("AMFUe Unmarshal failed", "error", err)
 		return err
 	}
 
 	aux := auxCustom.CustomAmfUe
 	ran, ok := AMF_Self().AmfRanFindByGnbId(aux.RanId)
 	if !ok {
-		logger.ContextLog.Warnln("Ran Connection is not Exist with GnbID: ", aux.RanId)
+		logger.ContextLog.Warnw("Ran Connection is not Exist with GnbID", "ran_id", tossilog.Text(aux.RanId))
 	}
 	for index, states := range aux.State {
 		ue.State[index] = fsm.NewState(fsm.StateType(states))
@@ -392,7 +408,7 @@ func (ue *AmfUe) UnmarshalJSON(data []byte) error {
 		}
 		ue.RanUe[index].RanUeNgapId = aux.RanUeNgapId
 		ue.RanUe[index].AmfUeNgapId = aux.AmfUeNgapId
-		ue.RanUe[index].Log = logger.NgapLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ue.RanUe[index].AmfUeNgapId))
+		ue.RanUe[index].Log = logger.NgapLog.With(logger.FieldAmfUeNgapID, ue.RanUe[index].AmfUeNgapId)
 		if ran != nil {
 			// ran.RanUeList[ue.RanUe[index].RanUeNgapId] = ue.RanUe[index]
 			ue.RanUe[index].Ran = ran
@@ -401,7 +417,7 @@ func (ue *AmfUe) UnmarshalJSON(data []byte) error {
 	for key, val := range aux.SmCtxList {
 		keyVal, err := strconv.ParseInt(key, 10, 32)
 		if err != nil {
-			logger.ContextLog.Errorf("Error parsing int from %s: %v", key, err)
+			logger.ContextLog.Errorw("Error parsing int", "key", key, "error", err)
 		}
 		ue.StoreSmContext(int32(keyVal), &val)
 	}
@@ -854,14 +870,18 @@ func (ue *AmfUe) Remove() {
 
 	for _, ranUe := range ranUes {
 		if err := ranUe.Remove(); err != nil {
-			logger.ContextLog.Errorf("Remove RanUe error: %v", err)
+			logger.ContextLog.Errorw("Remove RanUe failed", "error", err)
 		}
+	}
+
+	if ue.Supi != "" {
+		AMF_Self().RemoveLcsSessionsForUe(ue.Supi)
 	}
 
 	tmsi := ue.GetTmsi()
 	if AMF_Self().EnableDbStore {
 		if err := AMF_Self().Drsm.ReleaseInt32ID(tmsi); err != nil {
-			logger.ContextLog.Errorf("error releasing RanUe: %v", err)
+			logger.ContextLog.Errorw("Error releasing RanUe", "ran_ue", err)
 		}
 	} else {
 		tmsiGenerator.FreeID(int64(tmsi))
@@ -877,9 +897,13 @@ func (ue *AmfUe) Remove() {
 
 func (ue *AmfUe) DetachRanUe(anType models.AccessType) {
 	ue.Mutex.Lock()
-	defer ue.Mutex.Unlock()
-
+	_, attached := ue.RanUe[anType]
 	delete(ue.RanUe, anType)
+	ue.Mutex.Unlock()
+
+	if attached {
+		ReportUeEvent(ue, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
+	}
 }
 
 func (ue *AmfUe) GetRanUe(anType models.AccessType) *RanUe {
@@ -908,6 +932,10 @@ func (ue *AmfUe) AttachRanUe(ranUe *RanUe) {
 	ue.updateAttachedRanUeLogs(ranUe)
 	ue.Mutex.Unlock()
 
+	// Replacing one live RanUe with another is no CM change, and the report is not repeated; a
+	// UE restored from the database has a placeholder entry, so the old entry alone does not tell.
+	ReportUeEvent(ue, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
+
 	if oldRanUe != nil {
 		go func(oldRanUe, newRanUe *RanUe, anType models.AccessType) {
 			time.Sleep(time.Second * 2)
@@ -916,7 +944,7 @@ func (ue *AmfUe) AttachRanUe(ranUe *RanUe) {
 			defer ue.Mutex.Unlock()
 
 			if oldRanUe.GetAmfUe() == ue && ue.RanUe[anType] == newRanUe {
-				logger.ContextLog.Infof("detached UeContext from OldRanUe %v", oldRanUe.AmfUeNgapId)
+				logger.ContextLog.Infow("Detached UeContext", "old_ran_ue", tossilog.Text(oldRanUe.AmfUeNgapId))
 				oldRanUe.DetachAmfUe()
 			}
 		}(oldRanUe, ranUe, anType)
@@ -925,9 +953,9 @@ func (ue *AmfUe) AttachRanUe(ranUe *RanUe) {
 
 func (ue *AmfUe) updateAttachedRanUeLogs(ranUe *RanUe) {
 	// set log information
-	ue.NASLog = logger.NasLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
-	ue.GmmLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
-	ue.TxLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, fmt.Sprintf("AMF_UE_NGAP_ID:%d", ranUe.AmfUeNgapId))
+	ue.NASLog = logger.NasLog.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
+	ue.GmmLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
+	ue.TxLog = logger.GmmLog.With(logger.FieldAmfUeNgapID, ranUe.AmfUeNgapId)
 }
 
 func (ue *AmfUe) GetAnType() models.AccessType {
@@ -975,7 +1003,7 @@ func (ue *AmfUe) InSubscribedNssai(targetSNssai *models.Snssai) bool {
 		if reflect.DeepEqual(sNssai.SubscribedSnssai, targetSNssai) {
 			return true
 		} else if sNssai.SubscribedSnssai.Sst == targetSNssai.Sst {
-			logger.ContextLog.Info("SST values match, SD values differ")
+			logger.ContextLog.Infow("SST values match, SD values differ")
 			targetSNssai.Sd = sNssai.SubscribedSnssai.Sd
 			return true
 		}
@@ -1036,7 +1064,7 @@ func (ue *AmfUe) SecurityContextIsValid() bool {
 func (ue *AmfUe) DerivateKamf() {
 	groups := supiRegexp.FindStringSubmatch(ue.Supi)
 	if groups == nil {
-		logger.NasLog.Errorln("supi is not correct")
+		logger.NasLog.Errorw("Supi is not correct")
 		return
 	}
 
@@ -1047,12 +1075,12 @@ func (ue *AmfUe) DerivateKamf() {
 
 	KseafDecode, err := hex.DecodeString(ue.Kseaf)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate kamf failed", "error", err)
 		return
 	}
 	KamfBytes, err := ueauth.GetKDFValue(KseafDecode, ueauth.FC_FOR_KAMF_DERIVATION, P0, L0, P1, L1)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate kamf failed", "error", err)
 		return
 	}
 	ue.Kamf = hex.EncodeToString(KamfBytes)
@@ -1068,12 +1096,12 @@ func (ue *AmfUe) DerivateAlgKey() {
 
 	KamfBytes, err := hex.DecodeString(ue.Kamf)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate alg key failed", "error", err)
 		return
 	}
 	kenc, err := ueauth.GetKDFValue(KamfBytes, ueauth.FC_FOR_ALGORITHM_KEY_DERIVATION, P0, L0, P1, L1)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate alg key failed", "error", err)
 		return
 	}
 	copy(ue.KnasEnc[:], kenc[16:32])
@@ -1086,7 +1114,7 @@ func (ue *AmfUe) DerivateAlgKey() {
 
 	kint, err := ueauth.GetKDFValue(KamfBytes, ueauth.FC_FOR_ALGORITHM_KEY_DERIVATION, P0, L0, P1, L1)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate alg key failed", "error", err)
 		return
 	}
 	copy(ue.KnasInt[:], kint[16:32])
@@ -1106,12 +1134,12 @@ func (ue *AmfUe) DerivateAnKey(anType models.AccessType) {
 
 	KamfBytes, err := hex.DecodeString(ue.Kamf)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate an key failed", "error", err)
 		return
 	}
 	key, err := ueauth.GetKDFValue(KamfBytes, ueauth.FC_FOR_KGNB_KN3IWF_DERIVATION, P0, L0, P1, L1)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate an key failed", "error", err)
 		return
 	}
 	switch accessType {
@@ -1129,12 +1157,12 @@ func (ue *AmfUe) DerivateNH(syncInput []byte) {
 
 	KamfBytes, err := hex.DecodeString(ue.Kamf)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate NH failed", "error", err)
 		return
 	}
 	ue.NH, err = ueauth.GetKDFValue(KamfBytes, ueauth.FC_FOR_NH_DERIVATION, P0, L0)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("Derivate NH failed", "error", err)
 		return
 	}
 }
@@ -1222,11 +1250,26 @@ func (ue *AmfUe) ClearRegistrationData() {
 	ue.SubscribedNssai = nil
 	ue.AllowedNssai = make(map[models.AccessType][]models.AllowedSnssai)
 	ue.SubscriptionDataValid = false
+	// A new registration asks the SMSF afresh (TS 23.502 4.13.3.1), so nothing from the last one says SMS is allowed.
+	ue.SmsfId = ""
+	ue.SmsfUri = ""
+	ue.SmsAllowed = false
 	// Clearing SMContextList locally
 	ue.SmContextList.Range(func(key, _ interface{}) bool {
 		ue.SmContextList.Delete(key)
 		return true
 	})
+}
+
+// NoteSmsUnavailable records why SMS over NAS is unavailable for the UE and reports whether that reason is new, so
+// the caller warns once per UE per reason rather than on every registration. An empty reason clears the record:
+// the next failure is reported again.
+func (ue *AmfUe) NoteSmsUnavailable(reason string) bool {
+	if ue.smsNoteReason == reason {
+		return false
+	}
+	ue.smsNoteReason = reason
+	return reason != ""
 }
 
 // The maps below are serialised whenever a UE context is persisted, and the
@@ -1453,8 +1496,7 @@ func (ue *AmfUe) SetOnGoing(anType models.AccessType, onGoing *OnGoingProcedureW
 
 	prevOnGoing := ue.OnGoing[anType]
 	ue.OnGoing[anType] = onGoing
-	ue.GmmLog.Debugf("OnGoing[%s]->[%s] PPI[%d]->[%d]", prevOnGoing.Procedure, onGoing.Procedure,
-		prevOnGoing.Ppi, onGoing.Ppi)
+	ue.GmmLog.Debugw("OnGoing-> PPI", "on_going", prevOnGoing.Procedure, "procedure", onGoing.Procedure, "ppi", prevOnGoing.Ppi, "ppi_2", onGoing.Ppi)
 }
 
 func (ue *AmfUe) GetOnGoing(anType models.AccessType) OnGoingProcedureWithPrio {
@@ -1540,7 +1582,7 @@ func (ue *AmfUe) CopyDataFromUeContextModel(ueContext models.UeContext) {
 			}
 		}
 		if nh, err := hex.DecodeString(seafData.GetNh()); err != nil {
-			logger.ContextLog.Error(err)
+			logger.ContextLog.Errorw("Copy data from UE context model failed", "error", err)
 			return
 		} else {
 			ue.NH = nh
@@ -1572,7 +1614,7 @@ func (ue *AmfUe) CopyDataFromUeContextModel(ueContext models.UeContext) {
 			// case models.POLICYREQTRIGGER_RFSP_INDEX_CHANGE:
 			// 	ue.AmPolicyAssociation.Triggers = append(ue.AmPolicyAssociation.Triggers, models.REQUESTTRIGGER_RFSP_CH)
 			default:
-				logger.ContextLog.Errorf("Policy trigger is %v", trigger)
+				logger.ContextLog.Errorw("Policy trigger is", "trigger", tossilog.Text(trigger))
 				panic("Policy trigger error")
 			}
 		}
@@ -1638,7 +1680,7 @@ func (ue *AmfUe) CopyDataFromUeContextModel(ueContext models.UeContext) {
 						// ue.SecurityCapabilities
 						buf, err := base64.StdEncoding.DecodeString(mmContext.GetUeSecurityCapability())
 						if err != nil {
-							logger.ContextLog.Error(err)
+							logger.ContextLog.Errorw("Copy data from UE context model failed", "error", err)
 							return
 						}
 						ue.UESecurityCapability.Buffer = buf
@@ -1664,6 +1706,19 @@ func (ue *AmfUe) CopyDataFromUeContextModel(ueContext models.UeContext) {
 
 // SM Context realted function
 
+// SmContextIDs is the PDU session IDs this UE has SM contexts for, in order (for logs).
+func (ue *AmfUe) SmContextIDs() []int32 {
+	var ids []int32
+	ue.SmContextList.Range(func(k, _ interface{}) bool {
+		if id, ok := k.(int32); ok {
+			ids = append(ids, id)
+		}
+		return true
+	})
+	slices.Sort(ids)
+	return ids
+}
+
 func (ue *AmfUe) StoreSmContext(pduSessionID int32, smContext *SmContext) {
 	ue.SmContextList.Store(pduSessionID, smContext)
 }
@@ -1680,7 +1735,7 @@ func (ue *AmfUe) SetEventChannel(ctx ctxt.Context, handler func(*AmfUe, NgapMsg)
 	ue.Mutex.Lock()
 	defer ue.Mutex.Unlock()
 	if ue.EventChannel == nil {
-		ue.TxLog.Debugln("creating new AmfUe EventChannel")
+		ue.TxLog.Debugw("Creating new AmfUe EventChannel")
 		ue.EventChannel = ue.NewEventChannel()
 		ue.EventChannel.AmfUe = ue
 		ue.EventChannel.UpdateNgapHandler(handler)
@@ -1698,7 +1753,7 @@ func (ue *AmfUe) SetEventChannel(ctx ctxt.Context, handler func(*AmfUe, NgapMsg)
 func (ue *AmfUe) RunSerialized(fn func()) {
 	ue.Mutex.Lock()
 	if ue.EventChannel == nil {
-		ue.TxLog.Debugln("creating new AmfUe EventChannel")
+		ue.TxLog.Debugw("Creating new AmfUe EventChannel")
 		ue.EventChannel = ue.NewEventChannel()
 		ue.EventChannel.AmfUe = ue
 		go ue.EventChannel.Start(ctxt.Background())
@@ -1709,7 +1764,7 @@ func (ue *AmfUe) RunSerialized(fn func()) {
 }
 
 func (ue *AmfUe) NewEventChannel() (tx *EventChannel) {
-	ue.TxLog.Infof("New EventChannel created")
+	ue.TxLog.Infow("New EventChannel created")
 	tx = &EventChannel{
 		Message: make(chan interface{}, 10),
 		Event:   make(chan string, 10),
@@ -1820,7 +1875,7 @@ func (ueContext *AmfUe) PublishUeCtxtInfo(accessType models.AccessType) {
 
 	// Send to stream
 	if err := metrics.GetWriter().PublishUeCtxtEvent(kafkaSmCtxt, op); err != nil {
-		logger.ContextLog.Errorf("Could not publish Ue Context Event: %v", err)
+		logger.ContextLog.Errorw("Could not publish Ue Context Event", "error", err)
 	}
 }
 
@@ -1839,6 +1894,6 @@ func (ueContext *AmfUe) PublishUeCtxtInfoOnRemoval(accessType models.AccessType)
 	kafkaSmCtxt, _ := ueContext.buildKafkaSubscriberContext(accessType)
 
 	if err := metrics.GetWriter().PublishUeCtxtEvent(kafkaSmCtxt, mi.SubsOpDel); err != nil {
-		logger.ContextLog.Errorf("Could not publish Ue Context Event: %v", err)
+		logger.ContextLog.Errorw("Could not publish Ue Context Event", "error", err)
 	}
 }

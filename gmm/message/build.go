@@ -11,11 +11,11 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/factory"
@@ -46,6 +46,14 @@ func ExtractAv5gAka(authCtx *models.UEAuthenticationCtx) (*models.Av5gAka, error
 
 func BuildDLNASTransport(ue *context.AmfUe, anType models.AccessType, payloadContainerType uint8,
 	nasPdu []byte, pduSessionId uint8, cause *uint8, backoffTimerUint *uint8, backoffTimer uint8,
+) ([]byte, error) {
+	return buildDLNASTransport(ue, anType, payloadContainerType, nasPdu, pduSessionId, cause, backoffTimerUint,
+		backoffTimer, nil)
+}
+
+func buildDLNASTransport(ue *context.AmfUe, anType models.AccessType, payloadContainerType uint8,
+	nasPdu []byte, pduSessionId uint8, cause *uint8, backoffTimerUint *uint8, backoffTimer uint8,
+	additionalInformation []byte,
 ) ([]byte, error) {
 	m := nas.NewMessage()
 	m.GmmMessage = nas.NewGmmMessage()
@@ -81,6 +89,11 @@ func BuildDLNASTransport(ue *context.AmfUe, anType models.AccessType, payloadCon
 		dLNASTransport.BackoffTimerValue.SetUnitTimerValue(*backoffTimerUint)
 		dLNASTransport.BackoffTimerValue.SetTimerValue(backoffTimer)
 	}
+	if len(additionalInformation) > 0 {
+		dLNASTransport.AdditionalInformation = nasType.NewAdditionalInformation(nasMessage.DLNASTransportAdditionalInformationType)
+		dLNASTransport.AdditionalInformation.SetLen(uint8(len(additionalInformation)))
+		dLNASTransport.SetAdditionalInformationValue(additionalInformation)
+	}
 
 	m.DLNASTransport = dLNASTransport
 
@@ -107,7 +120,7 @@ func BuildNotification(ue *context.AmfUe, anType models.AccessType) ([]byte, err
 	case models.ACCESSTYPE_NON_3_GPP_ACCESS:
 		notification.SetAccessType(nasMessage.AccessTypeNon3GPP)
 	default:
-		logger.GmmLog.Errorf("invalid access network type: %s", anType)
+		logger.GmmLog.Errorw("Invalid access network type", "an_type", anType)
 	}
 
 	m.Notification = notification
@@ -152,7 +165,7 @@ func BuildAuthenticationRequest(ue *context.AmfUe) ([]byte, error) {
 		var tmpArray [authParamLen]byte
 		av5gAka, err := ExtractAv5gAka(ue.AuthenticationCtx)
 		if err != nil {
-			logger.GmmLog.Error(err.Error())
+			logger.GmmLog.Errorw("Build authentication request failed", "error", err)
 			return nil, err
 		}
 
@@ -466,7 +479,7 @@ func BuildDeregistrationRequest(ue *context.RanUe, accessType uint8, reRegistrat
 		case nasMessage.AccessTypeNon3GPP:
 			anType = models.ACCESSTYPE_NON_3_GPP_ACCESS
 		default:
-			logger.GmmLog.Errorf("invalid access network type: %d", accessType)
+			logger.GmmLog.Errorw("Invalid access network type", "access_type", accessType)
 		}
 		return nas_security.Encode(ue.AmfUe, m, anType)
 	}
@@ -525,7 +538,11 @@ func BuildRegistrationAccept(
 		}
 	}
 	registrationAccept.SetRegistrationResultValue5GS(registrationResult)
-	// TODO: set smsAllowed value of RegistrationResult5GS if need
+	// TS 24.501 5.5.1.2.4: set only once the SMSF has accepted the UE. Every accept is built here and the T3550
+	// resends reuse its bytes, so this one place decides it.
+	if ue.SmsAllowed {
+		registrationAccept.SetSMSAllowed(nasMessage.SMSOverNasAllowed)
+	}
 
 	if ue.GetGuti() != "" {
 		gutiNas := nasConvert.GutiToNas(ue.GetGuti())

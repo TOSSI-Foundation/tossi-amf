@@ -9,13 +9,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"net/http"
 	"reflect"
 	"strings"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
 	"github.com/mohae/deepcopy"
 	"github.com/omec-project/amf/logger"
 )
@@ -44,27 +45,27 @@ func StartPollingService(ctx context.Context, webuiUri string, registrationChann
 	}
 	interval := initialPollingInterval
 	pollingEndpoint := webuiUri + pollingPath
-	logger.PollConfigLog.Infof("started polling service on %s every %v", pollingEndpoint, initialPollingInterval)
+	logger.PollConfigLog.Infow("Polling the NMS for configuration", "url", pollingEndpoint, "every", initialPollingInterval)
 	for {
 		select {
 		case <-ctx.Done():
-			logger.PollConfigLog.Infoln("polling service shutting down")
+			logger.PollConfigLog.Infow("NMS polling stopping")
 			return
 		case <-time.After(interval):
 			newAccessMobilityConfig, err := fetchAccessAndMobilityConfig(&poller, pollingEndpoint)
 			if err != nil {
 				interval = minDuration(interval*time.Duration(pollingBackoffFactor), pollingMaxBackoff)
-				logger.PollConfigLog.Errorf("polling error. Retrying in %v: %+v", interval, err)
+				logger.PollConfigLog.Errorw("Polling the NMS failed, retrying", "retry_in", interval, "error", err)
 				continue
 			}
 			interval = initialPollingInterval
 			if !reflect.DeepEqual(newAccessMobilityConfig, poller.currentAccessAndMobilityConfig) {
-				logger.PollConfigLog.Infof("Access and Mobility config changed. New Access and Mobility: %+v", newAccessMobilityConfig)
+				logger.PollConfigLog.Infow("Access and mobility configuration changed by the NMS", "config", fmt.Sprintf("%+v", newAccessMobilityConfig))
 				registrationChannel <- newAccessMobilityConfig
 				poller.currentAccessAndMobilityConfig = deepcopy.Copy(newAccessMobilityConfig).([]nfConfigApi.AccessAndMobility)
 				contextUpdateChannel <- newAccessMobilityConfig
 			} else {
-				logger.PollConfigLog.Debugf("Access and Mobility config did not change %+v", newAccessMobilityConfig)
+				logger.PollConfigLog.Debugw("Access and Mobility config did not change", "new_access_mobility_config", tossilog.Lazy(newAccessMobilityConfig))
 			}
 		}
 	}

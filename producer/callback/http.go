@@ -7,11 +7,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"net/http"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/omec-project/amf/logger"
 )
 
@@ -49,14 +50,14 @@ func postCallbackRequest(ctx context.Context, callbackURI string, contentType st
 func logCallbackResponseError(httpResponse *http.Response, err error) {
 	if err != nil {
 		if httpResponse == nil {
-			logger.HttpLog.Errorln(err.Error())
+			logger.HttpLog.Errorw("Log callback response error failed", "error", err)
 		} else if err.Error() != httpResponse.Status {
-			logger.HttpLog.Errorln(err.Error())
+			logger.HttpLog.Errorw("Log callback response error failed", "error", err)
 		}
 		return
 	}
 	if httpResponse != nil && httpResponse.StatusCode >= http.StatusMultipleChoices {
-		logger.HttpLog.Errorln(fmt.Errorf("callback request failed: %s", httpResponse.Status))
+		logger.HttpLog.Errorw("Log callback response error failed", "errorf", tossilog.Text(fmt.Errorf("callback request failed: %s", httpResponse.Status)))
 	}
 }
 
@@ -65,9 +66,9 @@ func closeCallbackResponseBody(httpResponse *http.Response) {
 		return
 	}
 	if _, err := io.Copy(io.Discard, httpResponse.Body); err != nil {
-		logger.HttpLog.Errorln(err)
+		logger.HttpLog.Errorw("Close callback response body failed", "error", err)
 	}
 	if err := httpResponse.Body.Close(); err != nil {
-		logger.HttpLog.Errorln(err)
+		logger.HttpLog.Errorw("Close callback response body failed", "error", err)
 	}
 }

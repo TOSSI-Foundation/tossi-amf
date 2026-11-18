@@ -7,6 +7,9 @@
 package factory
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -75,6 +78,47 @@ func TestAmfId(t *testing.T) {
 			got := AmfConfig.Configuration.AmfId
 			if got != tt.want {
 				t.Errorf("AmfId is not correct. got = %q, want = %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// smsfUri is optional: unset, SMS over NAS relies on the NRF alone; set, it is the SMSF used when the NRF has none.
+func TestSmsfUri(t *testing.T) {
+	base, err := os.ReadFile("../util/testdata/amfcfg.yaml")
+	if err != nil {
+		t.Fatalf("read base config: %v", err)
+	}
+	const nrfLine = "  nrfUri: http://127.0.0.10:8000 # a valid URI of NRF\n"
+	if !strings.Contains(string(base), nrfLine) {
+		t.Fatalf("base config has no %q line to add smsfUri after", strings.TrimSpace(nrfLine))
+	}
+	withSmsf := filepath.Join(t.TempDir(), "amfcfg_with_smsf.yaml")
+	content := strings.Replace(string(base), nrfLine, nrfLine+"  smsfUri: http://smsf.test:29540\n", 1)
+	if err = os.WriteFile(withSmsf, []byte(content), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	tests := []struct {
+		name       string
+		configFile string
+		want       string
+	}{
+		{name: "not set", configFile: "../util/testdata/amfcfg.yaml", want: ""},
+		{name: "set", configFile: withSmsf, want: "http://smsf.test:29540"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			origAmfConfig := AmfConfig
+			t.Cleanup(func() { AmfConfig = origAmfConfig })
+
+			if err := InitConfigFactory(tt.configFile); err != nil {
+				t.Fatalf("Error in InitConfigFactory: %v", err)
+			}
+
+			if got := AmfConfig.Configuration.SmsfUri; got != tt.want {
+				t.Errorf("SmsfUri is not correct. got = %q, want = %q", got, tt.want)
 			}
 		})
 	}

@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasType"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/fsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
 	"github.com/omec-project/amf/consumer"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/util"
@@ -107,6 +107,14 @@ func TestHandleMobilityAndPeriodicRegistrationUpdatingSnapshotsRegistrationReque
 	}
 	defer func() {
 		sendReleaseSmContextRequest = originalSendReleaseSmContextRequest
+	}()
+	// The request does not ask for SMS over NAS: no SMSF may be called.
+	smsf := stubSmsf(t)
+	defer func() {
+		if smsf.selects != 0 || len(smsf.activates) != 0 {
+			t.Errorf("SMSF called for a UE that did not ask for SMS: selects=%d activates=%d", smsf.selects,
+				len(smsf.activates))
+		}
 	}()
 
 	ue := &context.AmfUe{
@@ -384,6 +392,15 @@ func TestHandleInitialRegistrationSnapshotsRegistrationRequest(t *testing.T) {
 		sendSearchNFInstancesForRegistration = originalSendSearchNFInstancesForRegistration
 		amPolicyControlCreateForRegistration = originalAmPolicyControlCreateForRegistration
 		sendRegistrationAcceptForRegistration = originalSendRegistrationAcceptForRegistration
+	}()
+	// The request does not ask for SMS over NAS: the shared PCF discovery stub above must not be what the SMSF
+	// selection meets, and no SMSF may be called.
+	smsf := stubSmsf(t)
+	defer func() {
+		if smsf.selects != 0 || len(smsf.activates) != 0 {
+			t.Errorf("SMSF called for a UE that did not ask for SMS: selects=%d activates=%d", smsf.selects,
+				len(smsf.activates))
+		}
 	}()
 
 	getSubscribedNssaiForRegistration = func(ctx ctxt.Context, ue *context.AmfUe) {

@@ -9,11 +9,12 @@ package callback
 import (
 	"context"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"os"
 	"strconv"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	amf_context "github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -41,22 +42,22 @@ func cleanupTempBinaryFile(tmpFile *os.File) {
 		return
 	}
 	if err := tmpFile.Close(); err != nil {
-		logger.ProducerLog.Errorln(err)
+		logger.ProducerLog.Errorw("Cleanup temp binary file failed", "error", err)
 	}
 	if err := os.Remove(tmpFile.Name()); err != nil {
-		logger.ProducerLog.Errorln(err)
+		logger.ProducerLog.Errorw("Cleanup temp binary file failed", "error", err)
 	}
 }
 
 func SendN1N2TransferFailureNotification(ue *amf_context.AmfUe, cause models.N1N2MessageTransferCause) {
 	if ue.N1N2Message == nil {
-		logger.CallbackLog.Warnln("N1N2 Message Transfer Failure Notification not sent")
+		logger.CallbackLog.Warnw("N1N2 Message Transfer Failure Notification not sent")
 		return
 	}
 	n1n2Message := ue.N1N2Message
 	uri := n1n2Message.Request.JsonData.GetN1n2FailureTxfNotifURI()
 	if n1n2Message.Status != models.N1N2MESSAGETRANSFERCAUSE_ATTEMPTING_TO_REACH_UE || uri == "" {
-		logger.CallbackLog.Warnln("N1N2 Message Transfer Failure Notification not sent")
+		logger.CallbackLog.Warnw("N1N2 Message Transfer Failure Notification not sent")
 		return
 	}
 
@@ -83,7 +84,7 @@ func SendN1MessageNotify(ue *amf_context.AmfUe, n1class models.N1MessageClass, n
 		if subscription.GetN1NotifyCallbackUri() != "" && subscription.GetN1MessageClass() == n1class {
 			tmpFile, err := createTempBinaryFile(n1Msg)
 			if err != nil {
-				logger.ProducerLog.Errorln(fmt.Errorf("create N1 message temp file: %w", err))
+				logger.ProducerLog.Errorw("Send N1 message notify failed", "errorf", tossilog.Text(fmt.Errorf("create N1 message temp file: %w", err)))
 				return true
 			}
 			defer cleanupTempBinaryFile(tmpFile)
@@ -92,7 +93,7 @@ func SendN1MessageNotify(ue *amf_context.AmfUe, n1class models.N1MessageClass, n
 				N1MessageContainer: models.N1MessageContainer{
 					N1MessageClass: subscription.GetN1MessageClass(),
 					N1MessageContent: models.RefToBinaryData{
-						ContentId: "n1Msg",
+						ContentId: contentIDN1Message,
 					},
 				},
 				RegistrationCtxtContainer: registerContext,
@@ -125,7 +126,7 @@ func SendN1MessageNotifyAtAMFReAllocation(
 
 	tmpFile, err := createTempBinaryFile(n1Msg)
 	if err != nil {
-		logger.ProducerLog.Errorln(fmt.Errorf("create AMF re-allocation N1 message temp file: %w", err))
+		logger.ProducerLog.Errorw("Send N1 message notify at AMF re allocation failed", "errorf", tossilog.Text(fmt.Errorf("create AMF re-allocation N1 message temp file: %w", err)))
 		return
 	}
 	defer cleanupTempBinaryFile(tmpFile)
@@ -134,7 +135,7 @@ func SendN1MessageNotifyAtAMFReAllocation(
 		N1MessageContainer: models.N1MessageContainer{
 			N1MessageClass: models.N1MESSAGECLASS__5_GMM,
 			N1MessageContent: models.RefToBinaryData{
-				ContentId: "n1Msg",
+				ContentId: contentIDN1Message,
 			},
 		},
 		RegistrationCtxtContainer: registerContext,

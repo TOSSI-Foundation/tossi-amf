@@ -10,11 +10,13 @@ package nfregistration
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/omec-project/amf/consumer"
 	"github.com/omec-project/amf/logger"
 )
@@ -37,28 +39,28 @@ const (
 func StartNfRegistrationService(ctx context.Context, accessAndMobilityConfigChan <-chan []nfConfigApi.AccessAndMobility) {
 	var registerCancel context.CancelFunc
 	var registerCtx context.Context
-	logger.NrfRegistrationLog.Infoln("started NF registration to NRF service")
+	logger.NrfRegistrationLog.Infow("NRF registration service started")
 	for {
 		select {
 		case <-ctx.Done():
 			if registerCancel != nil {
 				registerCancel()
 			}
-			logger.NrfRegistrationLog.Infoln("NF registration service shutting down")
+			logger.NrfRegistrationLog.Infow("NRF registration service stopping")
 			return
 		case newAccessAndMobilityConfig := <-accessAndMobilityConfigChan:
 			// Cancel current sync if running
 			if registerCancel != nil {
-				logger.NrfRegistrationLog.Infoln("NF registration context cancelled")
+				logger.NrfRegistrationLog.Infow("NRF registration cancelled")
 				registerCancel()
 			}
 
 			if len(newAccessAndMobilityConfig) == 0 {
-				logger.NrfRegistrationLog.Debugln("Access and Mobility config is empty. AMF will deregister")
+				logger.NrfRegistrationLog.Debugw("Access and Mobility config is empty. AMF will deregister")
 				DeregisterNF(ctx)
 				return
 			}
-			logger.NrfRegistrationLog.Debugln("AMF will update registration")
+			logger.NrfRegistrationLog.Debugw("AMF will update registration")
 			registerCtx, registerCancel = context.WithCancel(context.Background())
 			// Create new cancellable context for this registration
 			go registerNF(registerCtx, newAccessAndMobilityConfig)
@@ -74,16 +76,17 @@ var registerNF = func(registerCtx context.Context, newAccessAndMobilityConfig []
 	for {
 		select {
 		case <-registerCtx.Done():
-			logger.NrfRegistrationLog.Infoln("no-op. Registration context was cancelled")
+			logger.NrfRegistrationLog.Infow("NRF registration no longer needed: it was cancelled")
 			return
 		case <-time.After(interval):
 			nfProfile, _, err := consumer.SendRegisterNFInstance(registerCtx, newAccessAndMobilityConfig)
 			if err != nil {
-				logger.NrfRegistrationLog.Errorf("register AMF instance to NRF failed. Will retry in %s", retryTime.String())
+				logger.NrfRegistrationLog.Errorw("Registration with the NRF failed, retrying", "retry_in", retryTime.String())
 				interval = retryTime
 				continue
 			}
-			logger.NrfRegistrationLog.Infoln("register AMF instance to NRF with updated profile succeeded")
+			logger.NrfRegistrationLog.Infow("Registered with the NRF", "heartbeat_s", nfProfile.GetHeartBeatTimer())
+			tossilog.LogReady(logger.AppLog, "AMF", "heartbeat_s", nfProfile.GetHeartBeatTimer())
 			startKeepAliveTimer(registerCtx, nfProfile.GetHeartBeatTimer(), newAccessAndMobilityConfig)
 			return
 		}
@@ -97,7 +100,7 @@ func heartbeatNF(registerCtx context.Context, accessAndMobilityConfig []nfConfig
 	keepAliveTimerMutex.Lock()
 	if keepAliveTimer == nil {
 		keepAliveTimerMutex.Unlock()
-		logger.NrfRegistrationLog.Infoln("heartbeat timer has been stopped, heartbeat will not be sent to NRF")
+		logger.NrfRegistrationLog.Infow("NRF heartbeat stopped")
 		return
 	}
 	keepAliveTimerMutex.Unlock()
@@ -109,29 +112,30 @@ func heartbeatNF(registerCtx context.Context, accessAndMobilityConfig []nfConfig
 			Value: models.NFSTATUS_REGISTERED,
 		},
 	}
+	patchItem = append(patchItem, loadPatch()...)
 	nfProfile, problemDetails, err := consumer.SendUpdateNFInstance(patchItem)
 
 	if shouldRegister(problemDetails, err) {
-		logger.NrfRegistrationLog.Debugln("NF heartbeat failed. Trying to register again")
+		logger.NrfRegistrationLog.Debugw("NF heartbeat failed. Trying to register again")
 		nfProfile, _, err = consumer.SendRegisterNFInstance(registerCtx, accessAndMobilityConfig)
 		if err != nil {
-			logger.NrfRegistrationLog.Errorln("register AMF instance error:", err.Error())
+			logger.NrfRegistrationLog.Errorw("Registration with the NRF failed", "error", err.Error())
 		} else {
-			logger.NrfRegistrationLog.Infoln("register AMF instance to NRF with updated profile succeeded")
+			logger.NrfRegistrationLog.Infow("Registered with the NRF", "heartbeat_s", nfProfile.GetHeartBeatTimer())
 		}
 	} else {
-		logger.NrfRegistrationLog.Debugln("AMF update NF instance (heartbeat) succeeded")
+		logger.NrfRegistrationLog.Debugw("AMF update NF instance (heartbeat) succeeded")
 	}
 	startKeepAliveTimer(registerCtx, nfProfile.GetHeartBeatTimer(), accessAndMobilityConfig)
 }
 
 func shouldRegister(problemDetails *models.ProblemDetails, err error) bool {
 	if problemDetails != nil {
-		logger.NrfRegistrationLog.Warnf("AMF update NF instance (heartbeat) problem details: %+v", problemDetails)
+		logger.NrfRegistrationLog.Warnw("The NRF refused a heartbeat", "problem", fmt.Sprintf("%+v", problemDetails))
 		return true
 	}
 	if err != nil {
-		logger.NrfRegistrationLog.Warnln("AMF update NF instance (heartbeat) error:", err.Error())
+		logger.NrfRegistrationLog.Warnw("Heartbeat to the NRF failed", "error", err.Error())
 		return true
 	}
 	return false
@@ -143,10 +147,10 @@ var DeregisterNF = func(registerCtx context.Context) {
 	keepAliveTimerMutex.Unlock()
 	err := consumer.SendDeregisterNFInstance(registerCtx)
 	if err != nil {
-		logger.NrfRegistrationLog.Warnln("deregister instance from NRF error:", err.Error())
+		logger.NrfRegistrationLog.Warnw("Deregistration from the NRF failed", "error", err.Error())
 		return
 	}
-	logger.NrfRegistrationLog.Infoln("deregister instance from NRF successful")
+	logger.NrfRegistrationLog.Infow("Deregistered from the NRF")
 }
 
 func startKeepAliveTimer(registerCtx context.Context, profileHeartbeatTimer int32, accessAndMobilityConfig []nfConfigApi.AccessAndMobility) {
@@ -160,13 +164,13 @@ func startKeepAliveTimer(registerCtx context.Context, profileHeartbeatTimer int3
 	heartbeatFunction := func() { heartbeatNF(registerCtx, accessAndMobilityConfig) }
 	// AfterFunc starts timer and waits for keepAliveTimer to elapse and then calls heartbeatNF function
 	keepAliveTimer = afterFunc(time.Duration(heartbeatTimer)*time.Second, heartbeatFunction)
-	logger.NrfRegistrationLog.Debugf("started heartbeat timer: %d sec", heartbeatTimer)
+	logger.NrfRegistrationLog.Debugw("Started heartbeat timer sec", "heartbeat_timer", heartbeatTimer)
 }
 
 func stopKeepAliveTimer() {
 	if keepAliveTimer != nil {
 		keepAliveTimer.Stop()
 		keepAliveTimer = nil
-		logger.NrfRegistrationLog.Debugln("stopped heartbeat timer")
+		logger.NrfRegistrationLog.Debugw("Stopped heartbeat timer")
 	}
 }

@@ -10,9 +10,9 @@ import (
 	ctxt "context"
 	"net/http"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -30,7 +30,7 @@ func LocationInfoHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (inte
 func HandleProvideLocationInfoRequest(request *httpwrapper.Request) *httpwrapper.Response {
 	var ue *context.AmfUe
 	var ok bool
-	logger.ProducerLog.Info("Handle Provide Location Info Request")
+	logger.ProducerLog.Infow("Provide Location Info Request received")
 
 	requestLocInfo := request.Body.(models.RequestLocInfo)
 	ueContextID := request.Params["ueContextId"]

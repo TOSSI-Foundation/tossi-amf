@@ -8,14 +8,15 @@
 package util
 
 import (
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net"
 	"os"
 	"regexp"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/security"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/util/drsm"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/security"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/drsm"
 	"github.com/google/uuid"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/factory"
@@ -56,12 +57,12 @@ func resolveRegisterIPv4(registerIPv4 string) string {
 		if isValidRegisterIPv4Value(envRegisterIPv4) {
 			return envRegisterIPv4
 		}
-		logger.UtilLog.Warnf("RegisterIPv4 env var %q does not contain a valid address: %q", registerIPv4, envRegisterIPv4)
+		logger.UtilLog.Warnw("RegisterIPv4 env var does not contain a valid address", "register_i_pv4", registerIPv4, "env_register_i_pv4", envRegisterIPv4)
 	}
 	if isValidRegisterIPv4Value(registerIPv4) {
 		return registerIPv4
 	}
-	logger.UtilLog.Warnf("RegisterIPv4 value %q is not a valid address; using default", registerIPv4)
+	logger.UtilLog.Warnw("RegisterIPv4 value is not a valid address; using default", "register_i_pv4", registerIPv4)
 	return ""
 }
 
@@ -82,9 +83,9 @@ func resolveDrsmMongoURL(configuration *factory.Configuration) string {
 func InitDrsm() (drsm.DrsmInterface, error) {
 	podname := os.Getenv("HOSTNAME")
 	podip := os.Getenv("POD_IP")
-	logger.UtilLog.Infof("NfId Instance: %v", context.AMF_Self().NfId)
+	logger.UtilLog.Infow("NfId Instance", "nf_instance", tossilog.Text(context.AMF_Self().NfId))
 	podId := drsm.PodId{PodName: podname, PodInstance: context.AMF_Self().NfId, PodIp: podip}
-	logger.UtilLog.Debugf("PodId: %v", podId)
+	logger.UtilLog.Debugw("PodId", "pod_id", tossilog.Lazy(podId))
 	dbUrl := resolveDrsmMongoURL(factory.AmfConfig.Configuration)
 	opt := &drsm.Options{ResIdSize: 24, Mode: drsm.ResourceClient}
 	db := drsm.DbInfo{Url: dbUrl, Name: factory.AmfConfig.Configuration.AmfDBName}
@@ -95,7 +96,7 @@ func InitDrsm() (drsm.DrsmInterface, error) {
 
 func InitAmfContext(amfContext *context.AMFContext) {
 	config := factory.AmfConfig
-	logger.UtilLog.Infof("amfconfig Info: Version[%s] Description[%s]", config.Info.Version, config.Info.Description)
+	logger.UtilLog.Infow("Configuration loaded", "version", config.Info.Version, "description", config.Info.Description)
 	configuration := config.Configuration
 	if amfContext.NfId == "" {
 		amfContext.NfId = resolveStableAmfNfId(configuration)
@@ -114,7 +115,7 @@ func InitAmfContext(amfContext *context.AMFContext) {
 	if sbi.Scheme != "" {
 		amfContext.UriScheme = models.UriScheme(sbi.Scheme)
 	} else {
-		logger.UtilLog.Warnln("SBI scheme has not been set. Using http as default")
+		logger.UtilLog.Warnw("SBI scheme has not been set. Using http as default")
 		amfContext.UriScheme = "http"
 	}
 	amfContext.RegisterIPv4 = factory.AMF_DEFAULT_IPV4 // default localhost
@@ -138,11 +139,11 @@ func InitAmfContext(amfContext *context.AMFContext) {
 		}
 		amfContext.BindingIPv4 = os.Getenv(sbi.BindingIPv4)
 		if amfContext.BindingIPv4 != "" {
-			logger.UtilLog.Infoln("parsing ServerIPv4 address from ENV Variable")
+			logger.UtilLog.Infow("Reading the server IPv4 address from the environment")
 		} else {
 			amfContext.BindingIPv4 = sbi.BindingIPv4
 			if amfContext.BindingIPv4 == "" {
-				logger.UtilLog.Warnln("error parsing ServerIPv4 address from string. Using the 0.0.0.0 as default")
+				logger.UtilLog.Warnw("Error parsing ServerIPv4 address from string. Using the 0.0.0.0 as default")
 				amfContext.BindingIPv4 = "0.0.0.0"
 			}
 		}
@@ -156,7 +157,7 @@ func InitAmfContext(amfContext *context.AMFContext) {
 	if configuration.NrfUri != "" {
 		amfContext.NrfUri = configuration.NrfUri
 	} else {
-		logger.UtilLog.Warnln("NRF Uri is empty! Using localhost as NRF IPv4 address")
+		logger.UtilLog.Warnw("No NRF address configured: using localhost")
 		amfContext.NrfUri = factory.AMF_DEFAULT_NRFURI
 	}
 	security := configuration.Security
@@ -197,7 +198,7 @@ func getIntAlgOrder(integrityOrder []string) (intOrder []uint8) {
 		case "NIA3":
 			intOrder = append(intOrder, security.AlgIntegrity128NIA3)
 		default:
-			logger.UtilLog.Errorf("unsupported algorithm: %s", intAlg)
+			logger.UtilLog.Errorw("Unsupported algorithm", "int_alg", intAlg)
 		}
 	}
 	return
@@ -215,7 +216,7 @@ func getEncAlgOrder(cipheringOrder []string) (encOrder []uint8) {
 		case "NEA3":
 			encOrder = append(encOrder, security.AlgCiphering128NEA3)
 		default:
-			logger.UtilLog.Errorf("unsupported algorithm: %s", encAlg)
+			logger.UtilLog.Errorw("Unsupported algorithm", "enc_alg", encAlg)
 		}
 	}
 	return

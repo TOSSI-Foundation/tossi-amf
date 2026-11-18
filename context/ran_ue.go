@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapConvert"
-	"github.com/Shiva-Marshall/Tossi-libs/ngap/ngapType"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
+	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/mohae/deepcopy"
 	"github.com/omec-project/amf/logger"
 	"go.uber.org/zap"
@@ -89,7 +89,7 @@ type RanUe struct {
 }
 
 func (ranUe *RanUe) Remove() error {
-	logger.ContextLog.Infoln("RanUe has been deleted")
+	logger.ContextLog.Infow("RanUe has been deleted")
 	if ranUe == nil {
 		return fmt.Errorf("RanUe not found in RemoveRanUe")
 	}
@@ -99,11 +99,15 @@ func (ranUe *RanUe) Remove() error {
 	}
 	if amfUe := ranUe.GetAmfUe(); amfUe != nil {
 		amfUe.Mutex.Lock()
-		if amfUe.RanUe[ran.AnType] == ranUe {
+		detached := amfUe.RanUe[ran.AnType] == ranUe
+		if detached {
 			delete(amfUe.RanUe, ran.AnType)
 		}
 		ranUe.DetachAmfUeIf(amfUe)
 		amfUe.Mutex.Unlock()
+		if detached {
+			ReportUeEvent(amfUe, models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT)
+		}
 	}
 
 	ran.ranStateMu.Lock()
@@ -112,7 +116,7 @@ func (ranUe *RanUe) Remove() error {
 	self := AMF_Self()
 	if self.EnableDbStore {
 		if err := self.Drsm.ReleaseInt32ID(int32(ranUe.AmfUeNgapId)); err != nil {
-			logger.ContextLog.Errorf("error releasing UE: %v", err)
+			logger.ContextLog.Errorw("Error releasing UE", "ue", err)
 		}
 	} else {
 		amfUeNGAPIDGenerator.FreeID(ranUe.AmfUeNgapId)
@@ -200,7 +204,7 @@ func (ranUe *RanUe) SwitchToRan(newRan *AmfRan, ranUeNgapId int64) error {
 	ranUe.Ran = newRan
 	ranUe.RanUeNgapId = ranUeNgapId
 
-	logger.ContextLog.Infof("RanUe[RanUeNgapID: %d] Switch to new Ran[Name: %s]", ranUe.RanUeNgapId, ranUe.Ran.Name)
+	logger.ContextLog.Infow("RanUe[RanUeNgapID] Switch to new Ran[Name]", "ran_ue_ngap_id", ranUe.RanUeNgapId, "name", ranUe.Ran.Name)
 	return nil
 }
 
@@ -240,7 +244,7 @@ func (ranUe *RanUe) UpdateLocation(userLocationInformation *ngapType.UserLocatio
 		tAI := locationInfoEUTRA.TAI
 		plmnID, err := ngapConvert.PlmnIdToModels(tAI.PLMNIdentity)
 		if err != nil {
-			ranUe.Log.Errorf("decode EUTRA TAI PLMN failed: %+v", err)
+			ranUe.Log.Errorw("Decode EUTRA TAI PLMN failed", "error", err)
 			return
 		}
 		tac := hex.EncodeToString(tAI.TAC.Value)
@@ -252,7 +256,7 @@ func (ranUe *RanUe) UpdateLocation(userLocationInformation *ngapType.UserLocatio
 		eUTRACGI := locationInfoEUTRA.EUTRACGI
 		ePlmnID, err := ngapConvert.PlmnIdToModels(eUTRACGI.PLMNIdentity)
 		if err != nil {
-			ranUe.Log.Errorf("decode EUTRA CGI PLMN failed: %+v", err)
+			ranUe.Log.Errorw("Decode EUTRA CGI PLMN failed", "error", err)
 			return
 		}
 		eutraCellID := ngapConvert.BitStringToHex(&eUTRACGI.EUTRACellIdentity.Value)
@@ -284,7 +288,7 @@ func (ranUe *RanUe) UpdateLocation(userLocationInformation *ngapType.UserLocatio
 		tAI := locationInfoNR.TAI
 		plmnID, err := ngapConvert.PlmnIdToModels(tAI.PLMNIdentity)
 		if err != nil {
-			ranUe.Log.Errorf("decode NR TAI PLMN failed: %+v", err)
+			ranUe.Log.Errorw("Decode NR TAI PLMN failed", "error", err)
 			return
 		}
 		tac := hex.EncodeToString(tAI.TAC.Value)
@@ -296,7 +300,7 @@ func (ranUe *RanUe) UpdateLocation(userLocationInformation *ngapType.UserLocatio
 		nRCGI := locationInfoNR.NRCGI
 		nRPlmnID, err := ngapConvert.PlmnIdToModels(nRCGI.PLMNIdentity)
 		if err != nil {
-			ranUe.Log.Errorf("decode NR CGI PLMN failed: %+v", err)
+			ranUe.Log.Errorw("Decode NR CGI PLMN failed", "error", err)
 			return
 		}
 		nRCellID := ngapConvert.BitStringToHex(&nRCGI.NRCellIdentity.Value)
@@ -335,7 +339,7 @@ func (ranUe *RanUe) UpdateLocation(userLocationInformation *ngapType.UserLocatio
 		// TODO: define N3GPP TAI
 		tmp, err := strconv.ParseUint(amfSelf.SupportTaiLists[0].GetTac(), 10, 32)
 		if err != nil {
-			logger.ContextLog.Errorf("error parsing TAC: %v", err)
+			logger.ContextLog.Errorw("Error parsing TAC", "tac", err)
 		}
 		tac := fmt.Sprintf("%06x", tmp)
 		ranUe.Location.N3gaLocation.N3gppTai = models.NewTai(amfSelf.SupportTaiLists[0].GetPlmnId(), tac)

@@ -8,9 +8,10 @@ package nas
 
 import (
 	ctxt "context"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"os"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 	"github.com/omec-project/amf/nas/nas_security"
@@ -21,12 +22,12 @@ func HandleNAS(ctx ctxt.Context, ue *context.RanUe, procedureCode int64, nasPdu 
 	amfSelf := context.AMF_Self()
 
 	if ue == nil {
-		logger.NasLog.Errorln("RanUe is nil")
+		logger.NasLog.Errorw("RanUe is nil")
 		return
 	}
 
 	if nasPdu == nil {
-		ue.Log.Errorln("nasPdu is nil")
+		ue.Log.Errorw("NasPdu is nil")
 		return
 	}
 
@@ -47,7 +48,7 @@ func HandleNAS(ctx ctxt.Context, ue *context.RanUe, procedureCode int64, nasPdu 
 				/* checking the guti-ue belongs to this amf instance */
 				id, err := amfSelf.Drsm.FindOwnerInt32ID(amfUe.GetTmsi())
 				if err != nil {
-					logger.NasLog.Errorf("error checking guti-ue: %v", err)
+					logger.NasLog.Errorw("Error checking guti-ue", "error", err)
 				}
 				if id != nil && id.PodName != os.Getenv("HOSTNAME") {
 					rsp := &tossiAmfServer.AmfMessage{}
@@ -65,7 +66,7 @@ func HandleNAS(ctx ctxt.Context, ue *context.RanUe, procedureCode int64, nasPdu 
 			}
 		}
 
-		ue.Log.Infoln("Antype from new RanUe:", ue.Ran.AnType)
+		ue.Log.Infow("Antype from new RanUe", "an_type", tossilog.Text(ue.Ran.AnType))
 		// AnType is set in SetRanId function. This is called
 		// when we handle NGSetup. In case of sctplb enabled,
 		// we dont call this function when AMF restarts. So we
@@ -100,23 +101,23 @@ func HandleNAS(ctx ctxt.Context, ue *context.RanUe, procedureCode int64, nasPdu 
 
 	msg, err := nas_security.Decode(amfUe, ue.Ran.AnType, nasPdu)
 	if err != nil {
-		amfUe.NASLog.Errorln(err)
+		amfUe.NASLog.Errorw("NAS failed", "error", err)
 		return
 	}
 	if err := Dispatch(ctx, amfUe, ue.Ran.AnType, procedureCode, msg); err != nil {
-		amfUe.NASLog.Errorf("handle NAS Error: %v", err)
+		amfUe.NASLog.Errorw("Handle NAS failed", "error", err)
 	}
 }
 
 func DispatchMsg(amfUe *context.AmfUe, transInfo context.NasMsg) {
-	amfUe.NASLog.Infoln("handle Nas Message")
+	amfUe.NASLog.Infow("Handle Nas Message")
 	msg, err := nas_security.Decode(amfUe, transInfo.AnType, transInfo.NasMsg)
 	if err != nil {
-		amfUe.NASLog.Errorln(err)
+		amfUe.NASLog.Errorw("Dispatch msg failed", "error", err)
 		return
 	}
 
 	if err := Dispatch(transInfo.Context, amfUe, transInfo.AnType, transInfo.ProcedureCode, msg); err != nil {
-		amfUe.NASLog.Errorf("handle NAS Error: %v", err)
+		amfUe.NASLog.Errorw("Handle NAS failed", "error", err)
 	}
 }

@@ -8,7 +8,7 @@ package context
 import (
 	"reflect"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/mohae/deepcopy"
 	"github.com/omec-project/amf/logger"
 )
@@ -61,16 +61,16 @@ func TacInAreas(targetTac string, areas []models.Area) bool {
 
 func AttachSourceUeTargetUe(sourceUe, targetUe *RanUe) {
 	if sourceUe == nil {
-		logger.ContextLog.Error("Source Ue is Nil")
+		logger.ContextLog.Errorw("Source Ue is Nil")
 		return
 	}
 	if targetUe == nil {
-		logger.ContextLog.Error("Target Ue is Nil")
+		logger.ContextLog.Errorw("Target Ue is Nil")
 		return
 	}
 	amfUe := sourceUe.AmfUe
 	if amfUe == nil {
-		logger.ContextLog.Error("AmfUe is Nil")
+		logger.ContextLog.Errorw("AmfUe is Nil")
 		return
 	}
 	targetUe.SetAmfUe(amfUe)
@@ -80,7 +80,7 @@ func AttachSourceUeTargetUe(sourceUe, targetUe *RanUe) {
 
 func DetachSourceUeTargetUe(ranUe *RanUe) {
 	if ranUe == nil {
-		logger.ContextLog.Error("ranUe is Nil")
+		logger.ContextLog.Errorw("RanUe is Nil")
 		return
 	}
 	if ranUe.TargetUe != nil {

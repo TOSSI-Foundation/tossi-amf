@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/utils"
-	"github.com/Shiva-Marshall/Tossi-libs/util/httpwrapper"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/omec-project/amf/context"
 	"github.com/omec-project/amf/logger"
 )
@@ -20,7 +20,7 @@ const headerLocation = "Location"
 
 // TS 29.518 5.2.2.5.1
 func HandleAMFStatusChangeSubscribeRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle AMF Status Change Subscribe Request")
+	logger.CommLog.Infow("AMF Status Change Subscribe Request received")
 
 	subscriptionDataReq := request.Body.(models.SubscriptionDataAmf)
 
@@ -52,7 +52,7 @@ func AMFStatusChangeSubscribeProcedure(subscriptionDataReq models.SubscriptionDa
 	if subscriptionDataRsp.GuamiList != nil {
 		newSubscriptionID := amfSelf.NewAMFStatusSubscription(subscriptionDataReq)
 		locationHeader = subscriptionDataReq.AmfStatusUri + "/" + newSubscriptionID
-		logger.CommLog.Infof("new AMF Status Subscription[%s]", newSubscriptionID)
+		logger.CommLog.Infow("New AMF Status Subscription", "new_subscription_id", newSubscriptionID)
 		return
 	} else {
 		problemDetails = utils.ProblemDetailsUnspecified()
@@ -62,7 +62,7 @@ func AMFStatusChangeSubscribeProcedure(subscriptionDataReq models.SubscriptionDa
 
 // TS 29.518 5.2.2.5.2
 func HandleAMFStatusChangeUnSubscribeRequest(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle AMF Status Change UnSubscribe Request")
+	logger.CommLog.Infow("AMF Status Change UnSubscribe Request received")
 
 	subscriptionID := request.Params["subscriptionId"]
 
@@ -80,7 +80,7 @@ func AMFStatusChangeUnSubscribeProcedure(subscriptionID string) (problemDetails 
 	if _, ok := amfSelf.FindAMFStatusSubscription(subscriptionID); !ok {
 		problemDetails = utils.ProblemDetailsWithCause("Subscription not found", http.StatusNotFound, "AMF status subscription not found", utils.CauseSubscriptionNotFound)
 	} else {
-		logger.CommLog.Debugf("Delete AMF status subscription[%s]", subscriptionID)
+		logger.CommLog.Debugw("Delete AMF status subscription", "subscription", subscriptionID)
 		amfSelf.DeleteAMFStatusSubscription(subscriptionID)
 	}
 	return
@@ -88,7 +88,7 @@ func AMFStatusChangeUnSubscribeProcedure(subscriptionID string) (problemDetails 
 
 // TS 29.518 5.2.2.5.1.3
 func HandleAMFStatusChangeSubscribeModify(request *httpwrapper.Request) *httpwrapper.Response {
-	logger.CommLog.Info("Handle AMF Status Change Subscribe Modify Request")
+	logger.CommLog.Infow("AMF Status Change Subscribe Modify Request received")
 
 	updateSubscriptionData := request.Body.(models.SubscriptionDataAmf)
 	subscriptionID := request.Params["subscriptionId"]
@@ -110,7 +110,7 @@ func AMFStatusChangeSubscribeModifyProcedure(subscriptionID string, subscription
 	if currentSubscriptionData, ok := amfSelf.FindAMFStatusSubscription(subscriptionID); !ok {
 		return nil, utils.ProblemDetailsWithCause("Subscription not found", http.StatusNotFound, "AMF status subscription not found", utils.CauseSubscriptionNotFound)
 	} else {
-		logger.CommLog.Debugf("Modify AMF status subscription[%s]", subscriptionID)
+		logger.CommLog.Debugw("Modify AMF status subscription", "subscription", subscriptionID)
 
 		currentSubscriptionData.GuamiList = currentSubscriptionData.GuamiList[:0]
 

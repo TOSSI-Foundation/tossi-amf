@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/Shiva-Marshall/Tossi-libs/nas/nasMessage"
-	"github.com/Shiva-Marshall/Tossi-libs/openapi/models"
+	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
+	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/omec-project/amf/logger"
 )
 
@@ -58,7 +58,7 @@ func PlmnIdStringToModels(plmnId string) (plmnID models.PlmnId, err error) {
 func TACConfigToModels(intString string) (hexString string) {
 	tmp, err := strconv.ParseUint(intString, 10, 32)
 	if err != nil {
-		logger.UtilLog.Errorf("ParseUint error: %+v", err)
+		logger.UtilLog.Errorw("ParseUint failed", "error", err)
 		return
 	}
 	hexString = fmt.Sprintf("%06x", tmp)
