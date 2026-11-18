@@ -120,7 +120,7 @@ func DispatchLb(ctx ctxt.Context, sctplbMsg *tossiAmfServer.SctplbMessage, Amf2R
 	/* uecontext is found, submit the message to transaction queue*/
 	if amfUe := ranUe.GetAmfUe(); amfUe != nil {
 		amfUe.SetEventChannel(ctx, NgapMsgHandler)
-		// amfUe.TxLog.Infow("Uecontext found. queuing ngap message to uechannel")
+		// amfUe.TxLog.Debugw("Uecontext found. queuing ngap message to uechannel")
 		amfUe.EventChannel.UpdateNgapHandler(NgapMsgHandler)
 		ngapMsg := context.NgapMsg{
 			Ran:       ran,
@@ -180,7 +180,7 @@ func Dispatch(conn net.Conn, msg []byte) {
 	// clears the pointer ends the process for every UE on every gNB, not just this one.
 	if amfUe := ranUe.GetAmfUe(); amfUe != nil {
 		amfUe.SetEventChannel(ctx, NgapMsgHandler)
-		amfUe.TxLog.Infow("Uecontext found. queuing ngap message to uechannel")
+		amfUe.TxLog.Debugw("Uecontext found. queuing ngap message to uechannel")
 		amfUe.EventChannel.UpdateNgapHandler(NgapMsgHandler)
 		ngapMsg := context.NgapMsg{
 			Ran:       ran,

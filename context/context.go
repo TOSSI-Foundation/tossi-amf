@@ -317,7 +317,7 @@ func (context *AMFContext) AmfUeFindBySupi(supi string) (ue *AmfUe, ok bool) {
 	} else if context.EnableDbStore {
 		ue, ok = DbFetchUeBySupi(supi)
 		if ue != nil && ok {
-			logger.ContextLog.Infow("Ue with supi found in DB", "supi", tossilog.Text(supi))
+			logger.ContextLog.Debugw("Ue with supi found in DB", "supi", tossilog.Text(supi))
 			context.UePool.Store(supi, ue)
 		} else {
 			logger.ContextLog.Infow("Ue with Supi not found locally and in DB", "supi", tossilog.Text(supi))
