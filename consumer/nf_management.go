@@ -147,7 +147,7 @@ var SendRegisterNFInstance = func(ctx context.Context, accessAndMobilityConfig [
 		resourceNrfUri = resourceUri[:strings.Index(resourceUri, "/nnrf-nfm/")]
 		retrieveNfInstanceId := resourceUri[strings.LastIndex(resourceUri, "/")+1:]
 		self.NfId = retrieveNfInstanceId
-		logger.ConsumerLog.Debugw("AMF NF profile registered to the NRF")
+		logger.ConsumerLog.Infow("AMF NF profile registered to the NRF")
 		return receivedNfProfile, resourceNrfUri, nil
 	default:
 		return receivedNfProfile, "", openapi.ReportError("NRF returned unexpected status code %d", res.StatusCode)
