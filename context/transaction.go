@@ -32,22 +32,22 @@ type EventChannel struct {
 type FuncMsg func()
 
 func (tx *EventChannel) UpdateNgapHandler(handler func(*AmfUe, NgapMsg)) {
-	tx.AmfUe.TxLog.Infow("Updated ngaphandler")
+	tx.AmfUe.TxLog.Debugw("Updated ngaphandler")
 	tx.NgapHandler = handler
 }
 
 func (tx *EventChannel) UpdateNasHandler(handler func(*AmfUe, NasMsg)) {
-	tx.AmfUe.TxLog.Infow("Updated nashandler")
+	tx.AmfUe.TxLog.Debugw("Updated nashandler")
 	tx.NasHandler = handler
 }
 
 func (tx *EventChannel) UpdateSbiHandler(handler func(ctx context.Context, s1, s2 string, msg any) (any, string, any, any)) {
-	tx.AmfUe.TxLog.Infow("Updated sbihandler")
+	tx.AmfUe.TxLog.Debugw("Updated sbihandler")
 	tx.SbiHandler = handler
 }
 
 func (tx *EventChannel) UpdateConfigHandler(handler func(ctx context.Context, s1, s2, s3 string, msg any)) {
-	tx.AmfUe.TxLog.Infow("Updated confighandler")
+	tx.AmfUe.TxLog.Debugw("Updated confighandler")
 	tx.ConfigHandler = handler
 }
 
