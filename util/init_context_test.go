@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/omec-project/amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 const testAMFHostname = "amf"

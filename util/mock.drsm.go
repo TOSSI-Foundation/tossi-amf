@@ -7,7 +7,7 @@ package util
 
 import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/drsm"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 type MockDrsmInterface interface {

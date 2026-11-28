@@ -17,8 +17,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/consumer"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )

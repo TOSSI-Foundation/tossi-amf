@@ -12,8 +12,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 const headerLocation = "Location"

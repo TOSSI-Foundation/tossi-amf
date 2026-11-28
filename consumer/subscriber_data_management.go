@@ -13,8 +13,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nudm_SDM"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 )

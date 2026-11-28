@@ -29,14 +29,14 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/nas/nas_security"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/producer/callback"
-	"github.com/omec-project/amf/util"
+	"github.com/TOSSI-Foundation/tossi-amf/consumer"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	gmm_message "github.com/TOSSI-Foundation/tossi-amf/gmm/message"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/nas/nas_security"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 )
 
 const (

@@ -11,7 +11,7 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
 	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
-	"github.com/omec-project/amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 // disableKafkaForTest mirrors the helper of the same shape in the gmm and ngap test packages:

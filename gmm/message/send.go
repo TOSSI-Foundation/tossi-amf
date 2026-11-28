@@ -12,10 +12,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/producer/callback"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
 )
 
 // backOffTimerUint = 7 means backoffTimer is null

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
 )
 
 // A context read back from the database carries a whole AmfRan whose transport and logger

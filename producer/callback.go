@@ -22,13 +22,13 @@ import (
 	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/nas"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/util"
+	"github.com/TOSSI-Foundation/tossi-amf/consumer"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	gmm_message "github.com/TOSSI-Foundation/tossi-amf/gmm/message"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/nas"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 )
 
 func SmContextHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interface{}, string, interface{}, interface{}) {

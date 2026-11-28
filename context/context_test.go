@@ -14,7 +14,7 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
-	"github.com/omec-project/amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 var (

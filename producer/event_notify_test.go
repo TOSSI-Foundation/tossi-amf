@@ -17,8 +17,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/gmm"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/gmm"
 )
 
 // consumerNfID is the NF instance ID of the subscribing consumer (the NWDAF) in every test.

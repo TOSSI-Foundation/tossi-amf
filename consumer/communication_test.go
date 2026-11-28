@@ -17,7 +17,7 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	amf_context "github.com/omec-project/amf/context"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
 )
 
 func TestUEContextTransferRequestSendsRegistrationRequestAsMultipart(t *testing.T) {

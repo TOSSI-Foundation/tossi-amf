@@ -8,8 +8,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 func makeTestSnssai(sst int32, sd string) nfConfigApi.Snssai {

@@ -13,7 +13,7 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
 )
 
 const testLmfID = "5c4e1f4a-0b9e-4b6e-9a43-2a0c1f6d7e11"

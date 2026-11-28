@@ -18,8 +18,8 @@ package communication
 import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/producer"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/producer"
 )
 
 // Delete /non-ue-n2-messages/subscriptions/:n2NotifySubscriptionId

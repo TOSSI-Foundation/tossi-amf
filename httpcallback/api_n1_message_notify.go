@@ -14,8 +14,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/producer"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/producer"
 )
 
 func HTTPN1MessageNotify(c *gin.Context) {

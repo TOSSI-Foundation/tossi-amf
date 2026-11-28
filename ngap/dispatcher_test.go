@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/protos/tossiAmfServer"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/protos/tossiAmfServer"
 )
 
 // mockConn is a minimal net.Conn used to exercise Dispatch without a real SCTP socket.

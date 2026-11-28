@@ -20,9 +20,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/idgenerator"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/mongoapi"
 	"github.com/bytedance/sonic"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/metrics"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
