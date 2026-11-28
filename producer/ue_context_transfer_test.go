@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
 )
 
 // A peer AMF completing a UE context transfer names the sessions this AMF should release. It

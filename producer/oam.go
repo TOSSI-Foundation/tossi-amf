@@ -16,9 +16,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/gmm"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/gmm"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 type PduSession struct {

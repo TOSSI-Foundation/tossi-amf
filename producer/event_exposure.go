@@ -16,8 +16,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
 	"github.com/google/uuid"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 func HandleCreateAMFEventSubscription(request *httpwrapper.Request) *httpwrapper.Response {

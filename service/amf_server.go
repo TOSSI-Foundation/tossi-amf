@@ -13,12 +13,12 @@ import (
 	"os"
 
 	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
-	amfContext "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/metrics"
-	"github.com/omec-project/amf/ngap"
-	"github.com/omec-project/amf/protos/tossiAmfServer"
+	amfContext "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
+	"github.com/TOSSI-Foundation/tossi-amf/ngap"
+	"github.com/TOSSI-Foundation/tossi-amf/protos/tossiAmfServer"
 	"google.golang.org/grpc"
 )
 

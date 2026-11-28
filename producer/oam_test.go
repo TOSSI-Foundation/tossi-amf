@@ -12,11 +12,11 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/fsm"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/gmm"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/util"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/gmm"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 )
 
 func init() {

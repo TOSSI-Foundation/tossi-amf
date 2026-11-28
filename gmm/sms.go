@@ -10,9 +10,9 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/consumer"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 // SMS over NAS (TS 23.502 4.13.3, TS 24.501 5.4.5). The AMF carries CP messages between the UE and the SMSF and never

@@ -8,7 +8,7 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
 	"go.uber.org/zap"
 )
 

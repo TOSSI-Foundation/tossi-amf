@@ -20,9 +20,9 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap"
 	"github.com/ishidawataru/sctp"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/metrics"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
 )
 
 type NGAPHandler struct {

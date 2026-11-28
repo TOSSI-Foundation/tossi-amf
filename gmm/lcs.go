@@ -8,10 +8,10 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/producer/callback"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	gmm_message "github.com/TOSSI-Foundation/tossi-amf/gmm/message"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
 )
 
 // Function variables so tests can observe the delivery.

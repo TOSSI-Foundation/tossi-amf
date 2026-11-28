@@ -8,9 +8,9 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	ngap_message "github.com/omec-project/amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	gmm_message "github.com/TOSSI-Foundation/tossi-amf/gmm/message"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
 )
 
 // Application error of TS 29.518 table 6.1.3.5.3.1-3.

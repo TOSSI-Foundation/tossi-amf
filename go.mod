@@ -1,4 +1,4 @@
-module github.com/omec-project/amf
+module github.com/TOSSI-Foundation/tossi-amf
 
 go 1.26.0
 

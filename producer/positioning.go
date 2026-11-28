@@ -12,10 +12,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/amf/consumer"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	ngap_message "github.com/omec-project/amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/consumer"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
 )
 
 // Application errors of TS 29.518 table 6.4.7.3-1.

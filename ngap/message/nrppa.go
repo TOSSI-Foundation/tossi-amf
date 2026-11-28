@@ -8,8 +8,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap"
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 // BuildDownlinkUEAssociatedNRPPaTransport builds the message of TS 38.413

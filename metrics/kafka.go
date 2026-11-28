@@ -11,8 +11,8 @@ import (
 	"time"
 
 	mi "github.com/TOSSI-Foundation/Tossi-libs/util/metricinfo"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 	"github.com/segmentio/kafka-go"
 )
 

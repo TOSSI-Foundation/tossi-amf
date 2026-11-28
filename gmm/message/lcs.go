@@ -8,8 +8,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/amf/context"
-	ngap_message "github.com/omec-project/amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
 )
 
 // maxAdditionalInformation is the largest value the Additional information IE

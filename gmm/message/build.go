@@ -17,10 +17,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/go-viper/mapstructure/v2"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/nas/nas_security"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/nas/nas_security"
 )
 
 func ExtractAv5gAka(authCtx *models.UEAuthenticationCtx) (*models.Av5gAka, error) {

@@ -22,9 +22,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/util"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 	"go.opentelemetry.io/otel/attribute"
 )
 

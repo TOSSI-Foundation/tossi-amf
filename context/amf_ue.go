@@ -36,10 +36,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/util/ueauth"
 	"github.com/bytedance/sonic"
 	"github.com/mohae/deepcopy"
-	"github.com/omec-project/amf/factory"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/metrics"
-	"github.com/omec-project/amf/protos/tossiAmfServer"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
+	"github.com/TOSSI-Foundation/tossi-amf/protos/tossiAmfServer"
 	"go.uber.org/zap"
 )
 
