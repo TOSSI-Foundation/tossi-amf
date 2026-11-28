@@ -19,8 +19,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/google/uuid"
-	amfContext "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
+	amfContext "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 const (

@@ -11,7 +11,7 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	ngaputil "github.com/omec-project/amf/ngap/util"
+	ngaputil "github.com/TOSSI-Foundation/tossi-amf/ngap/util"
 )
 
 // newDirectSctpRan builds a RAN the way an AMF that terminates SCTP itself does: NewAmfRan

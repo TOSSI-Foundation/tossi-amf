@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/factory"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 // fakeNRF serves GET and DELETE for one NF instance. owner is the

@@ -18,12 +18,12 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/omec-project/amf/context"
-	gmm_message "github.com/omec-project/amf/gmm/message"
-	"github.com/omec-project/amf/logger"
-	ngap_message "github.com/omec-project/amf/ngap/message"
-	"github.com/omec-project/amf/producer/callback"
-	"github.com/omec-project/amf/util"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	gmm_message "github.com/TOSSI-Foundation/tossi-amf/gmm/message"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
+	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 )
 
 func ProducerHandler(ctx ctxt.Context, s1, s2 string, msg interface{}) (interface{}, string, interface{}, interface{}) {

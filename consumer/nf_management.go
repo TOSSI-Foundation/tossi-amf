@@ -17,9 +17,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFManagement"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
-	amfContext "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/util"
+	amfContext "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 	"go.opentelemetry.io/otel/attribute"
 )
 

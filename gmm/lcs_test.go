@@ -9,8 +9,8 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 const testLmfID = "5c4e1f4a-0b9e-4b6e-9a43-2a0c1f6d7e11"

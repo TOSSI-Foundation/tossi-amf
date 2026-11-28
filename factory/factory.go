@@ -16,7 +16,7 @@ import (
 	"os"
 	"regexp"
 
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 	"go.yaml.in/yaml/v4"
 )
 

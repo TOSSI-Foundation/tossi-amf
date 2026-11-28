@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/omec-project/amf/factory"
+	"github.com/TOSSI-Foundation/tossi-amf/factory"
 )
 
 // TestMain disables Kafka once for the whole test binary.

@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/logger"
-	"github.com/omec-project/amf/producer/callback"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
 )
 
 // Namf_EventExposure Notify (TS 29.518 §5.3.2.4) for the events the AMF raises on a UE state

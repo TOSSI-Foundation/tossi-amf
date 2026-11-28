@@ -4,8 +4,8 @@
 package ngap
 
 import (
-	"github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/producer/callback"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
 )
 
 // Function variables so tests can observe the delivery.

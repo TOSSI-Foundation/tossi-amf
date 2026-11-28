@@ -14,8 +14,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nlmf_Location"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/Nnrf_NFDiscovery"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	amf_context "github.com/omec-project/amf/context"
-	"github.com/omec-project/amf/util"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/util"
 )
 
 // lmfProfileTTL bounds how long a discovered LMF profile is reused before the

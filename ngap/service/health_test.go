@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/ishidawataru/sctp"
-	"github.com/omec-project/amf/context"
+	"github.com/TOSSI-Foundation/tossi-amf/context"
 )
 
 // withCleanState runs a case against a known listener state and puts back whatever the

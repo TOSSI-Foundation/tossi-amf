@@ -18,7 +18,7 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
 	"github.com/mohae/deepcopy"
-	"github.com/omec-project/amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
 const (

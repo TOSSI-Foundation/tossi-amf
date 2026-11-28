@@ -14,7 +14,7 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	amf_context "github.com/omec-project/amf/context"
+	amf_context "github.com/TOSSI-Foundation/tossi-amf/context"
 )
 
 func TestSendN1N2TransferFailureNotificationUsesExactCallbackURI(t *testing.T) {
