@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2024 Canonical Ltd.
+// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 /*
  *  Tests for AMF Configuration Factory
  */
