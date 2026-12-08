@@ -15,9 +15,9 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/utils"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/httpwrapper"
-	"github.com/google/uuid"
 	"github.com/TOSSI-Foundation/tossi-amf/context"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/google/uuid"
 )
 
 func HandleCreateAMFEventSubscription(request *httpwrapper.Request) *httpwrapper.Response {
@@ -99,6 +99,9 @@ func CreateAMFEventSubscriptionProcedure(createEventSubscription models.AmfCreat
 		return nil, problemDetails
 	}
 	if problemDetails := uesInAreaProblem(subscription); problemDetails != nil {
+		return nil, problemDetails
+	}
+	if problemDetails := locationFilterProblem(subscription); problemDetails != nil {
 		return nil, problemDetails
 	}
 

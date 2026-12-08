@@ -17,8 +17,8 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapConvert"
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/mohae/deepcopy"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/mohae/deepcopy"
 	"go.uber.org/zap"
 )
 
@@ -230,6 +230,11 @@ func sameTai(a, b models.Tai) bool {
 func (ranUe *RanUe) UpdateLocation(userLocationInformation *ngapType.UserLocationInformation) {
 	if userLocationInformation == nil {
 		return
+	}
+	// A change of the UE's 3GPP TAI or cell is a LOCATION_REPORT (location_change.go), compared
+	// once the switch below has updated the location, also on its early returns.
+	if amfUe := ranUe.GetAmfUe(); amfUe != nil {
+		defer reportLocationChange(amfUe, amfUe.GetLocation())
 	}
 
 	amfSelf := AMF_Self()

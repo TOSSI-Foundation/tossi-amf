@@ -33,6 +33,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-amf/context"
 	gmm_message "github.com/TOSSI-Foundation/tossi-amf/gmm/message"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
 	"github.com/TOSSI-Foundation/tossi-amf/nas/nas_security"
 	ngap_message "github.com/TOSSI-Foundation/tossi-amf/ngap/message"
 	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
@@ -662,6 +663,8 @@ func HandleRegistrationRequest(ctx ctxt.Context, ue *context.AmfUe, anType model
 
 	ue.RegistrationRequest = registrationRequest
 	ue.SetRegistrationType5GS(registrationRequest.GetRegistrationType5GS())
+	metrics.IncrementRegistrationAttempts(registrationRequest.GetRegistrationType5GS(),
+		gmm_message.RequestedSnssaiLabels(registrationRequest))
 	switch ue.GetRegistrationType5GS() {
 	case nasMessage.RegistrationType5GSInitialRegistration:
 		ue.GmmLog.Debugw("RegistrationType: Initial Registration")
@@ -2512,7 +2515,7 @@ func HandleAuthenticationResponse(ctx ctxt.Context, ue *context.AmfUe, accessTyp
 			ue.Kseaf = response.GetKseaf()
 			ue.SetSupi(response.GetSupi())
 			ue.DerivateKamf()
-			ue.GmmLog.Debugw("Ue.DerivateKamf")
+			ue.GmmLog.Debugw("K_AMF derived")
 			// Publish the Add here, while state is still Authentication, so Kafka never sees a Mod
 			// before the Add for this subscriber; only the first resolution publishes here --
 			// Authentication's entry callback already published the Add for a re-authentication that

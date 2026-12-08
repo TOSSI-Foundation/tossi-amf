@@ -50,7 +50,9 @@ const (
 
 func init() {
 	atomicLevel = zap.NewAtomicLevelAt(zap.InfoLevel)
-	log = tossilog.NewTossiLogger(atomicLevel)
+	// Wrap the TOSSI logger core so no subscriber identifier reaches any log line or field
+	// (redact_core.go).
+	log = tossilog.NewTossiLogger(atomicLevel).WithOptions(zap.WrapCore(NewRedactingCore))
 
 	AppLog = log.Sugar().With("component", "AMF", "category", "App")
 	InitLog = log.Sugar().With("component", "AMF", "category", "Init")
