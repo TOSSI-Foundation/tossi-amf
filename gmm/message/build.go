@@ -16,11 +16,12 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasMessage"
 	"github.com/TOSSI-Foundation/Tossi-libs/nas/nasType"
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/models"
-	"github.com/go-viper/mapstructure/v2"
 	"github.com/TOSSI-Foundation/tossi-amf/context"
 	"github.com/TOSSI-Foundation/tossi-amf/factory"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
 	"github.com/TOSSI-Foundation/tossi-amf/nas/nas_security"
+	"github.com/go-viper/mapstructure/v2"
 )
 
 func ExtractAv5gAka(authCtx *models.UEAuthenticationCtx) (*models.Av5gAka, error) {
@@ -360,7 +361,13 @@ func BuildRegistrationReject(ue *context.AmfUe, cause5GMM uint8, eapMessage stri
 
 	m.RegistrationReject = registrationReject
 
-	return m.PlainNasEncode()
+	nasPdu, err := m.PlainNasEncode()
+	if err == nil {
+		// Counted when built: SendRegistrationReject is the only caller and sends what it builds.
+		metrics.IncrementRegistrationReject(ue.GetRegistrationType5GS(), cause5GMM,
+			RequestedSnssaiLabels(ue.RegistrationRequest))
+	}
+	return nasPdu, err
 }
 
 // TS 24.501 8.2.25
@@ -692,7 +699,14 @@ func BuildRegistrationAccept(
 
 	m.RegistrationAccept = registrationAccept
 
-	return nas_security.Encode(ue, m, anType)
+	nasPdu, err := nas_security.Encode(ue, m, anType)
+	if err == nil {
+		// Counted when built rather than when sent: each Registration Accept is built once and
+		// then either sent at once, sent inside an NGAP request, or kept for non-3GPP access
+		// until the Initial Context Setup completes; T3550 retransmits the built PDU.
+		metrics.IncrementRegistrationAccept(ue.GetRegistrationType5GS(), allowedSnssaiLabels(ue, anType))
+	}
+	return nasPdu, err
 }
 
 func BuildConfigurationUpdateCommand(ue *context.AmfUe, anType models.AccessType,

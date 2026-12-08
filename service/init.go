@@ -27,7 +27,6 @@ import (
 	nrfCache "github.com/TOSSI-Foundation/Tossi-libs/openapi/nrfcache"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/http2_util"
 	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	"github.com/gin-contrib/cors"
 	"github.com/TOSSI-Foundation/tossi-amf/communication"
 	"github.com/TOSSI-Foundation/tossi-amf/consumer"
 	amfContext "github.com/TOSSI-Foundation/tossi-amf/context"
@@ -48,6 +47,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-amf/producer/callback"
 	"github.com/TOSSI-Foundation/tossi-amf/tracing"
 	"github.com/TOSSI-Foundation/tossi-amf/util"
+	"github.com/gin-contrib/cors"
 	"github.com/urfave/cli/v3"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
@@ -131,7 +131,7 @@ func (amf *AMF) Start() {
 	logger.InitLog.Infow("Starting the NF services")
 	var err error
 
-	router := utilLogger.NewGinWithZap(logger.GinLog)
+	router := logger.NewGinWithZap(logger.GinLog)
 	router.Use(cors.New(cors.Config{
 		AllowMethods: []string{"GET", "POST", "OPTIONS", "PUT", "PATCH", "DELETE"},
 		AllowHeaders: []string{
@@ -161,6 +161,8 @@ func (amf *AMF) Start() {
 	}
 
 	metrics.RegisterHealth(ngap_service.Healthy)
+
+	metrics.SetRegisteredUesSource(amfContext.AMF_Self().RegisteredUesPerSlice)
 
 	go metrics.InitMetrics()
 

@@ -66,6 +66,10 @@ type subscriptionNotifier struct {
 	sent  map[string]string
 	count map[string]int32
 	queue chan models.AmfEventNotification
+	// stopped is closed when the subscription's sender (run) has returned.
+	stopped chan struct{}
+	// dropped counts the reports dropped because the queue was full (logged, never per UE).
+	dropped uint64
 }
 
 type eventNotifier struct {
@@ -98,7 +102,8 @@ func (n *eventNotifier) newSubscriptionNotifier(id string, subscription *context
 	state := &subscriptionNotifier{
 		id: id, subscription: subscription,
 		sent: map[string]string{}, count: map[string]int32{},
-		queue: make(chan models.AmfEventNotification, eventNotifyQueueSize),
+		queue:   make(chan models.AmfEventNotification, eventNotifyQueueSize),
+		stopped: make(chan struct{}),
 	}
 	state.limit, state.periodic = reportLimit(subscription, maxReports)
 	if old := n.subscriptions[id]; old != nil {
@@ -148,6 +153,12 @@ func (n *eventNotifier) created(id string, subscription *context.AMFContextEvent
 		if report.Type == models.AMFEVENTTYPE_UES_IN_AREA_REPORT && len(report.AreaList) == 1 && report.AreaList[0].SNssai != nil {
 			key, reported = uesInAreaKey(*report.AreaList[0].SNssai), strconv.Itoa(int(report.GetNumberOfUes()))
 		}
+		if report.Type == models.AMFEVENTTYPE_LOCATION_REPORT && report.Location != nil {
+			// The location sent, at the subscription's granularity (location_report.go).
+			if s, ok := locationState(*report.Location, locationFilters(subscription.EventSubscription.EventList)); ok {
+				reported = s
+			}
+		}
 		if _, raised := state.sent[key]; !raised {
 			state.sent[key] = reported
 		}
@@ -181,8 +192,10 @@ func reportUeEvent(ue *context.AmfUe, eventType models.AmfEventType) {
 	context.AMF_Self().EventSubscriptions.Range(func(key, value any) bool {
 		id, subscription := key.(string), value.(*context.AMFContextEventSubscription)
 		done := notifier.raise(ue, supi, eventType, id, subscription, now)
-		// A registration change can change the number of UEs on a slice (ues_in_area.go).
-		if eventType == models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT && notifier.raiseUesInArea(id, subscription, now) {
+		// A registration change can change the number of UEs on a slice or in a tracking area,
+		// and a connectivity change can come with a new TAI (ues_in_area.go).
+		if (eventType == models.AMFEVENTTYPE_REGISTRATION_STATE_REPORT || eventType == models.AMFEVENTTYPE_CONNECTIVITY_STATE_REPORT) &&
+			notifier.raiseUesInArea(id, subscription, now) {
 			done = true
 		}
 		if done {
@@ -234,6 +247,19 @@ func (n *eventNotifier) raise(ue *context.AmfUe, supi string, eventType models.A
 	report := buildReport(ue, supi, eventType, subscription.IsAnyUe || subscription.IsGroupUe, now)
 	key := supi + "|" + string(eventType)
 	reported := reportedState(report)
+	if eventType == models.AMFEVENTTYPE_LOCATION_REPORT {
+		// One snapshot for the report and the comparison, at the granularity the subscription asks
+		// for (location_report.go); no 3GPP location yet: nothing to report.
+		loc := ue.GetLocation()
+		minimal, ok := minimalLocation(loc)
+		if !ok {
+			return false
+		}
+		report.SetLocation(minimal)
+		if reported, ok = locationState(loc, locationFilters(eventSubscription.EventList)); !ok {
+			return false
+		}
+	}
 	if state.sent[key] == reported || (state.limit > 0 && state.count[key] >= state.limit) {
 		return false
 	}
@@ -257,8 +283,11 @@ func (n *eventNotifier) raise(ue *context.AmfUe, supi string, eventType models.A
 		state.count[key]++
 		return finished
 	default:
-		// Not recorded as sent or counted: the next change of this UE is reported.
-		logger.EeLog.Warnw("Event notification queue of subscription full, report for dropped", "id", id, "event_type", eventType, "supi", supi)
+		// Not recorded as sent or counted: the next change of this UE is reported. The log names
+		// no subscriber (P1): the subscription, the event type and the count of drops.
+		state.dropped++
+		logger.EeLog.Warnf("event notification queue of subscription %s full: %s report dropped (%d dropped so far)",
+			id, eventType, state.dropped)
 		return false
 	}
 }
@@ -361,6 +390,7 @@ func (n *eventNotifier) prune(now time.Time) {
 
 // run sends a subscription's reports in order until it is deleted and its queue drained.
 func (n *eventNotifier) run(state *subscriptionNotifier, notifyURI string) {
+	defer close(state.stopped)
 	for notification := range state.queue {
 		ctx, cancel := ctxt.WithTimeout(ctxt.Background(), eventNotifyTimeout)
 		status, cause, err := n.send(ctx, notifyURI, notification)

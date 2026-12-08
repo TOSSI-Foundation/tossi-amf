@@ -63,7 +63,7 @@ func Encode(ue *context.AmfUe, msg *nas.Message, accessType models.AccessType) (
 
 		if needCiphering {
 			ue.NASLog.Debugw("Encrypt NAS message (algorithm, DLCount: 0x)", "ciphering_alg", tossilog.Lazy(ue.CipheringAlg), "dl_count", fmt.Sprintf("%x", ue.DLCount.Get()))
-			ue.NASLog.Debugw("NAS ciphering key")
+			ue.NASLog.Debugw("NAS ciphering with the current K_NASenc")
 			if err = security.NASEncrypt(ue.CipheringAlg, ue.KnasEnc, ue.DLCount.Get(), GetBearerType(accessType),
 				security.DirectionDownlink, payload); err != nil {
 				return nil, fmt.Errorf("encrypt error: %+v", err)
@@ -74,7 +74,7 @@ func Encode(ue *context.AmfUe, msg *nas.Message, accessType models.AccessType) (
 		payload = append([]byte{ue.DLCount.SQN()}, payload[:]...)
 
 		ue.NASLog.Debugw("Calculate NAS MAC (algorithm, DLCount: 0x)", "integrity_alg", tossilog.Lazy(ue.IntegrityAlg), "dl_count", fmt.Sprintf("%x", ue.DLCount.Get()))
-		ue.NASLog.Debugw("NAS integrity key")
+		ue.NASLog.Debugw("NAS integrity protection with the current K_NASint")
 		mutex.Lock()
 		defer mutex.Unlock()
 		mac32, err := security.NASMacCalculate(ue.IntegrityAlg, ue.KnasInt, ue.DLCount.Get(), GetBearerType(accessType),
@@ -337,7 +337,7 @@ func Decode(ue *context.AmfUe, accessType models.AccessType, payload []byte) (*n
 		ue.ULCount.SetSQN(sequenceNumber)
 
 		ue.NASLog.Debugw("Calculate NAS MAC (algorithm, ULCount: 0x)", "integrity_alg", tossilog.Lazy(ue.IntegrityAlg), "ul_count", fmt.Sprintf("%x", ue.ULCount.Get()))
-		ue.NASLog.Debugw("NAS integrity key: 0x")
+		ue.NASLog.Debugw("NAS integrity check with the current K_NASint")
 		mutex.Lock()
 		defer mutex.Unlock()
 		mac32, err := security.NASMacCalculate(ue.IntegrityAlg, ue.KnasInt, ue.ULCount.Get(), GetBearerType(accessType),
@@ -356,7 +356,7 @@ func Decode(ue *context.AmfUe, accessType models.AccessType, payload []byte) (*n
 
 		if ciphered {
 			ue.NASLog.Debugw("Decrypt NAS message (algorithm, ULCount: 0x)", "ciphering_alg", tossilog.Lazy(ue.CipheringAlg), "ul_count", fmt.Sprintf("%x", ue.ULCount.Get()))
-			ue.NASLog.Debugw("NAS ciphering key")
+			ue.NASLog.Debugw("NAS ciphering with the current K_NASenc")
 			// decrypt payload without sequence number (payload[1])
 			if err = security.NASEncrypt(ue.CipheringAlg, ue.KnasEnc, ue.ULCount.Get(), GetBearerType(accessType),
 				security.DirectionUplink, payload[1:]); err != nil {

@@ -13,6 +13,7 @@ import (
 	"math"
 	"net"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,9 +24,10 @@ import (
 	"github.com/TOSSI-Foundation/Tossi-libs/openapi/nfConfigApi"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/drsm"
 	"github.com/TOSSI-Foundation/Tossi-libs/util/idgenerator"
-	"github.com/bytedance/sonic"
 	"github.com/TOSSI-Foundation/tossi-amf/factory"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
+	"github.com/TOSSI-Foundation/tossi-amf/metrics"
+	"github.com/bytedance/sonic"
 )
 
 var (
@@ -496,6 +498,54 @@ func (context *AMFContext) InPlmnSupportList(snssai models.Snssai) bool {
 		}
 	}
 	return false
+}
+
+// SupportedSnssaiLabels returns the metric label (metrics.SnssaiLabel) of each S-NSSAI in
+// the AMF's PLMN support list. Metric code uses it to keep S-NSSAI labels to the slices the
+// AMF is configured for, whatever a UE requests.
+func (context *AMFContext) SupportedSnssaiLabels() map[string]struct{} {
+	amfContextMutex.Lock()
+	plmnSupportList := slices.Clone(context.PlmnSupportList)
+	amfContextMutex.Unlock()
+
+	labels := make(map[string]struct{})
+	for _, plmnSupportItem := range plmnSupportList {
+		for _, snssai := range plmnSupportItem.SNssaiList {
+			labels[metrics.SnssaiLabel(snssai.Sst, snssai.GetSd())] = struct{}{}
+		}
+	}
+	return labels
+}
+
+// RegisteredUesPerSlice counts, per S-NSSAI label, the UEs in the 5GMM-REGISTERED state on an
+// access whose Allowed NSSAI for that access holds the S-NSSAI; a UE registered on both
+// accesses with the same S-NSSAI counts once. This is the rule UES_IN_AREA_REPORT applies to
+// an S-NSSAI area. Every supported S-NSSAI is present, with zero when no UE uses it.
+func (context *AMFContext) RegisteredUesPerSlice() map[string]int {
+	counts := make(map[string]int)
+	for label := range context.SupportedSnssaiLabels() {
+		counts[label] = 0
+	}
+	context.UePool.Range(func(_, value any) bool {
+		ue, ok := value.(*AmfUe)
+		if !ok {
+			return true
+		}
+		seen := make(map[string]struct{})
+		for access, state := range ue.State {
+			if state == nil || !state.Is(Registered) {
+				continue
+			}
+			for _, allowed := range ue.GetAllowedNssai(access) {
+				seen[metrics.SnssaiLabel(allowed.AllowedSnssai.Sst, allowed.AllowedSnssai.GetSd())] = struct{}{}
+			}
+		}
+		for label := range seen {
+			counts[label]++
+		}
+		return true
+	})
+	return counts
 }
 
 func mapToByte(data map[string]interface{}) (ret []byte) {

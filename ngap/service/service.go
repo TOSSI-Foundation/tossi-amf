@@ -19,10 +19,10 @@ import (
 	"syscall"
 
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap"
-	"github.com/ishidawataru/sctp"
 	"github.com/TOSSI-Foundation/tossi-amf/context"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
 	"github.com/TOSSI-Foundation/tossi-amf/metrics"
+	"github.com/ishidawataru/sctp"
 )
 
 type NGAPHandler struct {
@@ -348,10 +348,10 @@ func Stop() {
 	}
 
 	// The association is the key of this map; its value is a bool.
-	connections.Range(func(key, _ interface{}) bool {
-		conn, ok := key.(net.Conn)
+	connections.Range(func(entry, _ interface{}) bool {
+		conn, ok := entry.(net.Conn)
 		if !ok {
-			logger.NgapLog.Errorw("Connection map holds a key, cannot close it", "key", fmt.Sprintf("%T", key))
+			logger.NgapLog.Errorw("Connection map holds a key, cannot close it", "key_type", fmt.Sprintf("%T", entry))
 			return true
 		}
 		if err := conn.Close(); err != nil {

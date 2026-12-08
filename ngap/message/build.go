@@ -67,13 +67,13 @@ func IncrementNGAPMsgCount(pdu ngapType.NGAPPDU) {
 		metrics.IncrementNgapMsgStats(context.AMF_Self().NfId,
 			ngapmsgtypes.NgapMsg[pdu.SuccessfulOutcome.ProcedureCode.Value],
 			"out",
-			"",
+			metrics.NgapResultSuccess,
 			"")
 	} else if pdu.UnsuccessfulOutcome != nil {
 		metrics.IncrementNgapMsgStats(context.AMF_Self().NfId,
 			ngapmsgtypes.NgapMsg[pdu.UnsuccessfulOutcome.ProcedureCode.Value],
 			"out",
-			"",
+			metrics.NgapResultFailure,
 			"")
 	}
 }

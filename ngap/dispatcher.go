@@ -17,12 +17,12 @@ import (
 
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap"
 	"github.com/TOSSI-Foundation/Tossi-libs/ngap/ngapType"
-	"github.com/ishidawataru/sctp"
 	"github.com/TOSSI-Foundation/tossi-amf/context"
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
 	"github.com/TOSSI-Foundation/tossi-amf/metrics"
 	"github.com/TOSSI-Foundation/tossi-amf/msgtypes/ngapmsgtypes"
 	"github.com/TOSSI-Foundation/tossi-amf/protos/tossiAmfServer"
+	"github.com/ishidawataru/sctp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -327,7 +327,7 @@ func DispatchNgapMsg(ctx ctxt.Context, ran *context.AmfRan, pdu *ngapType.NGAPPD
 		metrics.IncrementNgapMsgStats(context.AMF_Self().NfId,
 			ngapmsgtypes.NgapMsg[successfulOutcome.ProcedureCode.Value],
 			"in",
-			"",
+			metrics.NgapResultSuccess,
 			"")
 		switch successfulOutcome.ProcedureCode.Value {
 		case ngapType.ProcedureCodeNGReset:
@@ -362,7 +362,7 @@ func DispatchNgapMsg(ctx ctxt.Context, ran *context.AmfRan, pdu *ngapType.NGAPPD
 		metrics.IncrementNgapMsgStats(context.AMF_Self().NfId,
 			ngapmsgtypes.NgapMsg[unsuccessfulOutcome.ProcedureCode.Value],
 			"in",
-			"",
+			metrics.NgapResultFailure,
 			"")
 		switch unsuccessfulOutcome.ProcedureCode.Value {
 		case ngapType.ProcedureCodeAMFConfigurationUpdate:

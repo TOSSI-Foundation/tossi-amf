@@ -6,6 +6,7 @@ package producer
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,36 +17,106 @@ import (
 	"github.com/TOSSI-Foundation/tossi-amf/logger"
 )
 
-// UES_IN_AREA_REPORT for an S-NSSAI area: the number of UEs served by the AMF on a network slice
-// (TS 23.288 Table 6.3.2-1, "Number of UEs served by the AMF ... per S-NSSAI"; TS 29.518 Table
-// 6.2.6.2.16-1 sNssai). The area is an AmfEventArea with only sNssai; the number is that of the UEs
-// registered on an access whose Allowed NSSAI for that access holds the S-NSSAI. Reports carry
-// numberOfUes and the area, and never a UE identity (Table 6.2.6.2.5-1 NOTE 1).
+// UES_IN_AREA_REPORT: the number of UEs served by the AMF in an area of interest, for two kinds of
+// AmfEventArea (TS 29.518 Table 6.2.6.2.16-1):
+//   - an S-NSSAI area (sNssai only): the UEs registered on an access whose Allowed NSSAI for that
+//     access holds the S-NSSAI (TS 23.288 Table 6.3.2-1, "Number of UEs served by the AMF ... per
+//     S-NSSAI");
+//   - a tracking area list (presenceInfo with trackingAreaList only): the UEs registered on 3GPP
+//     access whose last known TAI is in the list (TS 23.288 Table 6.6.2-2, "Number of UEs in an
+//     Area of Interest", the input of Network Performance analytics).
 //
+// Reports carry numberOfUes and the area, and never a UE identity (Table 6.2.6.2.5-1 NOTE 1).
 // Served for any UE only. The immediate report gives the number at creation; then a report is
-// sent whenever the number changes (a UE registers or deregisters), under the subscription's
+// sent whenever the number changes (a UE registers, deregisters, or, for a tracking area list, is
+// seen in another TA at a registration or connectivity change), under the subscription's
 // maxReports and expiry like the other events. PERIODIC reporting is not implemented, as for the
-// other events. Areas of other kinds (TAIs, presence reporting areas, LADN) are not served.
+// other events. Other areas (presence reporting area IDs, cell or RAN node lists, LADN, NSI ID)
+// are not served.
 
 // uesInAreaKeyPrefix marks, in a subscription's sent and count maps, the entries of
 // UES_IN_AREA_REPORT, which belong to the subscription rather than to a UE.
 const uesInAreaKeyPrefix = "ues-in-area|"
 
-// sliceArea returns the S-NSSAI of a UES_IN_AREA_REPORT event's area, if the event has exactly one
-// area and it is an S-NSSAI only.
-func sliceArea(event models.AmfEvent) (models.AmfEventArea, models.Snssai, bool) {
+// ueArea is the area of a UES_IN_AREA_REPORT event: its key in the sent and count maps, and how
+// to count the UEs in it.
+type ueArea struct {
+	area  models.AmfEventArea
+	key   string
+	count func() int32
+}
+
+// areaOf returns the area of a UES_IN_AREA_REPORT event, if the event has exactly one area and
+// it is an S-NSSAI only or a tracking area list only.
+func areaOf(event models.AmfEvent) (ueArea, bool) {
 	if len(event.AreaList) != 1 {
-		return models.AmfEventArea{}, models.Snssai{}, false
+		return ueArea{}, false
 	}
 	area := event.AreaList[0]
-	if area.SNssai == nil || area.PresenceInfo != nil || area.LadnInfo != nil || area.NsiId != nil {
-		return models.AmfEventArea{}, models.Snssai{}, false
+	if area.LadnInfo != nil || area.NsiId != nil {
+		return ueArea{}, false
 	}
-	return area, *area.SNssai, true
+	switch p := area.PresenceInfo; {
+	case area.SNssai != nil && p == nil:
+		slice := *area.SNssai
+		return ueArea{area, uesInAreaKey(slice), func() int32 { return sliceUes(slice) }}, true
+	case area.SNssai == nil && p != nil && len(p.TrackingAreaList) > 0 && p.PraId == nil && p.AdditionalPraId == nil &&
+		len(p.EcgiList) == 0 && len(p.NcgiList) == 0 && len(p.GlobalRanNodeIdList) == 0 && len(p.GlobaleNbIdList) == 0:
+		tais := slices.Clone(p.TrackingAreaList)
+		for _, t := range tais {
+			if !validTai(t) {
+				return ueArea{}, false
+			}
+		}
+		return ueArea{area, uesInTaisKey(tais), func() int32 { return taUes(tais) }}, true
+	}
+	return ueArea{}, false
+}
+
+// validTai: a PLMN ID of 3 + 2 or 3 digits and a TAC of 4 or 6 hexadecimal digits (TS 29.571).
+func validTai(t models.Tai) bool {
+	digits := func(s string) bool { return strings.Trim(s, "0123456789") == "" }
+	hexa := strings.Trim(strings.ToLower(t.Tac), "0123456789abcdef") == ""
+	return len(t.PlmnId.Mcc) == 3 && digits(t.PlmnId.Mcc) && (len(t.PlmnId.Mnc) == 2 || len(t.PlmnId.Mnc) == 3) &&
+		digits(t.PlmnId.Mnc) && (len(t.Tac) == 4 || len(t.Tac) == 6) && hexa
+}
+
+// sameTai compares PLMN, TAC (case-insensitive) and NID.
+func sameTai(a, b models.Tai) bool {
+	return a.PlmnId == b.PlmnId && strings.EqualFold(a.Tac, b.Tac) && strings.EqualFold(a.GetNid(), b.GetNid())
+}
+
+// taUes counts the UEs registered on 3GPP access whose last known TAI is one of tais.
+func taUes(tais []models.Tai) int32 {
+	var n int32
+	context.AMF_Self().UePool.Range(func(_, value any) bool {
+		ue := value.(*context.AmfUe)
+		state := ue.State[models.ACCESSTYPE__3_GPP_ACCESS]
+		if state == nil || !state.Is(context.Registered) {
+			return true
+		}
+		at := ue.GetTai()
+		if slices.ContainsFunc(tais, func(t models.Tai) bool { return sameTai(t, at) }) {
+			n++
+		}
+		return true
+	})
+	return n
+}
+
+// uesInTaisKey is the sent/count key of the event for a tracking area list.
+func uesInTaisKey(tais []models.Tai) string {
+	keys := make([]string, 0, len(tais))
+	for _, t := range tais {
+		keys = append(keys, t.PlmnId.Mcc+t.PlmnId.Mnc+"-"+strings.ToLower(t.Tac)+"-"+strings.ToLower(t.GetNid()))
+	}
+	slices.Sort(keys)
+	return uesInAreaKeyPrefix + "tai|" + strings.Join(keys, ",")
 }
 
 // uesInAreaProblem checks the UES_IN_AREA_REPORT events of a subscription: 400
-// MANDATORY_IE_INCORRECT unless it is for any UE and each such event has one S-NSSAI area.
+// MANDATORY_IE_INCORRECT unless it is for any UE and each such event has one area that is an
+// S-NSSAI or a tracking area list.
 func uesInAreaProblem(subscription models.AmfEventSubscription) *models.ProblemDetails {
 	for i, event := range subscription.EventList {
 		if event.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT {
@@ -55,9 +126,10 @@ func uesInAreaProblem(subscription models.AmfEventSubscription) *models.ProblemD
 			return utils.ProblemDetailsWithCause("Mandatory IE incorrect", http.StatusBadRequest,
 				"UES_IN_AREA_REPORT is served for any UE only", utils.CauseMandatoryIeIncorrect)
 		}
-		if _, _, ok := sliceArea(event); !ok {
+		if _, ok := areaOf(event); !ok {
 			return utils.ProblemDetailsWithCause("Mandatory IE incorrect", http.StatusBadRequest,
-				fmt.Sprintf("eventList[%d]: UES_IN_AREA_REPORT is served for one area that is an S-NSSAI only", i),
+				fmt.Sprintf("eventList[%d]: UES_IN_AREA_REPORT is served for one area that is an S-NSSAI only "+
+					"or a trackingAreaList only", i),
 				utils.CauseMandatoryIeIncorrect)
 		}
 	}
@@ -103,11 +175,11 @@ func uesInAreaImmediate(subscription models.AmfEventSubscription, at time.Time) 
 		if event.Type != models.AMFEVENTTYPE_UES_IN_AREA_REPORT || !event.GetImmediateFlag() {
 			continue
 		}
-		area, slice, ok := sliceArea(event)
+		a, ok := areaOf(event)
 		if !ok {
 			continue
 		}
-		report := uesInAreaReport(area, sliceUes(slice), at)
+		report := uesInAreaReport(a.area, a.count(), at)
 		if mode := subscription.Options; mode == nil || mode.Trigger == models.AMFEVENTTRIGGER_ONE_TIME {
 			report.State.SetActive(false)
 		}
@@ -148,12 +220,12 @@ func (n *eventNotifier) raiseUesInArea(id string, subscription *context.AMFConte
 		return false
 	}
 	for _, event := range events {
-		area, slice, ok := sliceArea(event)
+		a, ok := areaOf(event)
 		if !ok {
 			continue
 		}
-		key := uesInAreaKey(slice)
-		number := sliceUes(slice)
+		key, area := a.key, a.area
+		number := a.count()
 		reported := strconv.Itoa(int(number))
 		if state.sent[key] == reported || (state.limit > 0 && state.count[key] >= state.limit) {
 			continue
